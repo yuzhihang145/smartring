@@ -1,72 +1,99 @@
-#include "stm32f10x.h"
+#include "beep.h"
+#include "delay.h"
+#include "key.h"
+#include "led.h"
 
-/* Ò°»ð£ºBEEP½ÓPAB£¬¸ßµçÆ½ÏìÉ */
-#define BEEP_PORT        GPIOA
-#define BEEP_PIN         GPIO_Pin_8
-#define BEEP_PORT_CLK    RCC_APB2Periph_GPIOA
+#define LOOP_DELAY_MS      10U
+#define COLOR_INTERVAL_MS  300U
+#define COLOR_STEPS        (COLOR_INTERVAL_MS / LOOP_DELAY_MS)
 
-/* Ê¹ÓÃSys Tick ÊµÏÖºÁÃëÑÓÊ±£¬²»ÐèÒª */
-static void Delay_ms(uint32_t ms)
-{
-    SysTick->LOAD = SystemCoreClock / 1000UL - 1UL;
-    SysTick->VAL  = 0UL;
-    SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk | SysTick_CTRL_ENABLE_Msk;
+static const LED_Name_TypeDef led_colors[] = {LED_G, LED_B, LED_R};
 
-    while (ms--)
-    {
-        SysTick->VAL = 0UL;
-        while ((SysTick->CTRL & SysTick_CTRL_COUNTFLAG_Msk) == 0UL)
-        {
-        }
-    }
-
-    SysTick->CTRL = 0UL;
-}
-
-static void BEEP_Init(void)
-{
-    GPIO_InitTypeDef GPIO_InitStructure;
-
-    RCC_APB2PeriphClockCmd(BEEP_PORT_CLK, ENABLE);
-
-    GPIO_InitStructure.GPIO_Pin   = BEEP_PIN;
-    GPIO_InitStructure.GPIO_Mode  = GPIO_Mode_Out_PP;
-    GPIO_InitStructure.GPIO_Speed = GPIO_Speed_50MHz;
-    GPIO_Init(BEEP_PORT, &GPIO_InitStructure);
-
-    GPIO_ResetBits(BEEP_PORT, BEEP_PIN);  
-}
-
-static void BEEP_On(void)
-{
-    GPIO_SetBits(BEEP_PORT, BEEP_PIN);    
-}
-
-static void BEEP_Off(void)
-{
-    GPIO_ResetBits(BEEP_PORT, BEEP_PIN);  
-}
-
-/*  */
-static void BEEP_Beep(uint32_t on_ms, uint32_t off_ms)
-{
-    BEEP_On();
-    Delay_ms(on_ms);
-    BEEP_Off();
-    Delay_ms(off_ms);
-}
-
+/**
+  * @brief  Ö÷º¯Êý
+  *
+  * KEY1£º¿ØÖÆ LED ÁÁÃð£¬ÉÏµç³õÊ¼µãÁÁ£»µãÁÁÊ±°´ ÂÌ¡úÀ¶¡úºì Ñ­»·
+  * KEY2£º¿ØÖÆ·äÃùÆ÷£¬°´ÏÂ¿ªÊ¼Ïì£¬ÔÙ´Î°´ÏÂÍ£Ö¹Ïì
+  *
+  * ËµÃ÷£ºÈ«³Ì²»Ê¹ÓÃ TIM/SysTick ¶¨Ê±Æ÷£¬ÑÓÊ±¾ùÎªÈí¼þÑ­»·
+  */
 int main(void)
 {
+    uint8_t led_on = 1;
+    uint8_t beep_on = 0;
+    uint8_t color_index = 0;
+    uint16_t color_cnt = 0;
+
     BEEP_Init();
+    LED_Init();
+    KEY_Init();
+
+    LED_Off(LED_ALL);
+    LED_On(led_colors[color_index]);   /* ³õÊ¼ÂÌÉ«ÁÁ */
+    BEEP_Off();                        /* ³õÊ¼²»Ïì */
 
     while (1)
     {
-        BEEP_Beep(150, 200);
-        BEEP_Beep(150, 200);   
-        BEEP_Beep(600, 1200);   
+        /* KEY1£º·­×ª LED ÁÁÃð */
+        if (KEY1_IsPressed())
+        {
+            Delay_ms(20);
+            if (KEY1_IsPressed())
+            {
+                while (KEY1_IsPressed());
+
+                led_on = !led_on;
+
+                if (led_on)
+                {
+                    color_index = 0;
+                    color_cnt = 0;
+                    LED_Off(LED_ALL);
+                    LED_On(led_colors[color_index]);
+                }
+                else
+                {
+                    LED_Off(LED_ALL);
+                }
+            }
+        }
+
+        /* KEY2£º·­×ª·äÃùÆ÷ */
+        if (KEY2_IsPressed())
+        {
+            Delay_ms(20);
+            if (KEY2_IsPressed())
+            {
+                while (KEY2_IsPressed());
+
+                beep_on = !beep_on;
+                if (beep_on)
+                {
+                    BEEP_On();
+                }
+                else
+                {
+                    BEEP_Off();
+                }
+            }
+        }
+
+        /* LED µãÁÁÊ±£¬ÂÌ¡úÀ¶¡úºìÑ­»·£¬Ã¿´ÎÖ»ÁÁÒ»ÖÖÑÕÉ« */
+        if (led_on)
+        {
+            color_cnt++;
+            if (color_cnt >= COLOR_STEPS)
+            {
+                color_cnt = 0;
+                color_index = (uint8_t)((color_index + 1U) % 3U);
+
+                LED_Off(LED_ALL);
+                LED_On(led_colors[color_index]);
+            }
+        }
+
+        Delay_ms(LOOP_DELAY_MS);
     }
 }
-
 
 /*********************************************END OF FILE**********************/
