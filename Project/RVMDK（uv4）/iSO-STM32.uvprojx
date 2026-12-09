@@ -369,7 +369,7 @@
               <MiscControls></MiscControls>
               <Define>STM32F10X_HD, USE_STDPERIPH_DRIVER</Define>
               <Undefine></Undefine>
-              <IncludePath>..\..\libraries\CMSIS;..\..\user;..\..\libraries\FWlib\inc;..\..\led;..\..\delay;..\..\key;..\..\beep</IncludePath>
+              <IncludePath>..\..\libraries\CMSIS;..\..\user;..\..\libraries\FWlib\inc</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -478,44 +478,14 @@
               <FilePath>..\..\user\main.c</FilePath>
             </File>
             <File>
-              <FileName>delay.c</FileName>
+              <FileName>bsp.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\delay\delay.c</FilePath>
+              <FilePath>..\..\user\bsp.c</FilePath>
             </File>
             <File>
-              <FileName>delay.h</FileName>
+              <FileName>bsp.h</FileName>
               <FileType>5</FileType>
-              <FilePath>..\..\delay\delay.h</FilePath>
-            </File>
-            <File>
-              <FileName>beep.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\beep\beep.c</FilePath>
-            </File>
-            <File>
-              <FileName>beep.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\..\beep\beep.h</FilePath>
-            </File>
-            <File>
-              <FileName>led.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\led\led.c</FilePath>
-            </File>
-            <File>
-              <FileName>led.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\..\led\led.h</FilePath>
-            </File>
-            <File>
-              <FileName>key.c</FileName>
-              <FileType>1</FileType>
-              <FilePath>..\..\key\key.c</FilePath>
-            </File>
-            <File>
-              <FileName>key.h</FileName>
-              <FileType>5</FileType>
-              <FilePath>..\..\key\key.h</FilePath>
+              <FilePath>..\..\user\bsp.h</FilePath>
             </File>
           </Files>
         </Group>

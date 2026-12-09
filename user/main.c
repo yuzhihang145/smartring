@@ -1,7 +1,4 @@
-#include "beep.h"
-#include "delay.h"
-#include "key.h"
-#include "led.h"
+#include "bsp.h"
 
 #define LOOP_DELAY_MS      10U
 #define COLOR_INTERVAL_MS  300U
