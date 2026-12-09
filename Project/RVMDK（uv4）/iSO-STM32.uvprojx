@@ -487,6 +487,21 @@
               <FileType>5</FileType>
               <FilePath>..\..\user\bsp.h</FilePath>
             </File>
+            <File>
+              <FileName>homework1_beep_short_short_long.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\user\homework1_beep_short_short_long.c</FilePath>
+            </File>
+            <File>
+              <FileName>homework2_beep_3long_3short.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\user\homework2_beep_3long_3short.c</FilePath>
+            </File>
+            <File>
+              <FileName>homework3_key_led_beep.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\user\homework3_key_led_beep.c</FilePath>
+            </File>
           </Files>
         </Group>
       </Groups>

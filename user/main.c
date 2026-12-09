@@ -1,99 +1,30 @@
+/**
+  * 主入口：一个工程包含三个作业，用 HOMEWORK_SEL 选择要运行的作业
+  *
+  * 作业选择（改下面这个数字即可）：
+  *   1 = 蜂鸣器 短短长
+  *   2 = 蜂鸣器 三长三短交替响
+  *   3 = 按键控制 LED + 按键2 控制蜂鸣器响/停（默认）
+  */
 #include "bsp.h"
 
-#define LOOP_DELAY_MS      10U
-#define COLOR_INTERVAL_MS  300U
-#define COLOR_STEPS        (COLOR_INTERVAL_MS / LOOP_DELAY_MS)
+#define HOMEWORK_SEL  3
 
-static const LED_Name_TypeDef led_colors[] = {LED_G, LED_B, LED_R};
+void Homework1_Run(void);
+void Homework2_Run(void);
+void Homework3_Run(void);
 
-/**
-  * @brief  主函数
-  *
-  * KEY1：控制 LED 亮灭，上电初始点亮；点亮时按 绿→蓝→红 循环
- * KEY2：控制蜂鸣器“三长三短交替响”，按下开始，再次按下停止
- *
- * 说明：全程不使用 TIM/SysTick 定时器，延时均为软件循环
-  */
 int main(void)
 {
-    uint8_t led_on = 1;
-    uint8_t beep_on = 0;
-    uint8_t color_index = 0;
-    uint16_t color_cnt = 0;
+#if   (HOMEWORK_SEL == 1)
+    Homework1_Run();
+#elif (HOMEWORK_SEL == 2)
+    Homework2_Run();
+#else
+    Homework3_Run();
+#endif
 
-    BEEP_Init();
-    LED_Init();
-    KEY_Init();
-
-    LED_Off(LED_ALL);
-    LED_On(led_colors[color_index]);   /* 初始绿色亮 */
-    BEEP_Off();                        /* 初始不响 */
-
-    while (1)
-    {
-        /* KEY1：翻转 LED 亮灭 */
-        if (KEY1_IsPressed())
-        {
-            Delay_ms(20);
-            if (KEY1_IsPressed())
-            {
-                while (KEY1_IsPressed());
-
-                led_on = !led_on;
-
-                if (led_on)
-                {
-                    color_index = 0;
-                    color_cnt = 0;
-                    LED_Off(LED_ALL);
-                    LED_On(led_colors[color_index]);
-                }
-                else
-                {
-                    LED_Off(LED_ALL);
-                }
-            }
-        }
-
-        /* KEY2：翻转蜂鸣器 */
-        if (KEY2_IsPressed())
-        {
-            Delay_ms(20);
-            if (KEY2_IsPressed())
-            {
-                while (KEY2_IsPressed());
-
-                beep_on = !beep_on;
-                if (beep_on)
-                {
-                    BEEP_ThreeLongThreeShort_Start();
-                }
-                else
-                {
-                    BEEP_ThreeLongThreeShort_Stop();
-                }
-            }
-        }
-
-        /* LED 点亮时，绿→蓝→红循环，每次只亮一种颜色 */
-        if (led_on)
-        {
-            color_cnt++;
-            if (color_cnt >= COLOR_STEPS)
-            {
-                color_cnt = 0;
-                color_index = (uint8_t)((color_index + 1U) % 3U);
-
-                LED_Off(LED_ALL);
-                LED_On(led_colors[color_index]);
-            }
-        }
-
-        /* 驱动蜂鸣器“三长三短交替响”节拍（非阻塞） */
-        BEEP_Pattern_Tick();
-
-        Delay_ms(LOOP_DELAY_MS);
-    }
+    while (1);
 }
 
 /*********************************************END OF FILE**********************/
