@@ -369,7 +369,7 @@
               <MiscControls></MiscControls>
               <Define>STM32F10X_HD, USE_STDPERIPH_DRIVER</Define>
               <Undefine></Undefine>
-              <IncludePath>..\..\Libraries\CMSIS;..\..\User;..\..\Libraries\FWlib\inc;..\..\User\Led;..\..\User\SysTick;..\..\User\usart;..\..\User\ds18b20;..\..\User\Key;..\..\User\beep;..\..\User\lcd</IncludePath>
+              <IncludePath>..\..\libraries\CMSIS;..\..\user;..\..\libraries\FWlib\inc;..\..\led;..\..\delay;..\..\key;..\..\beep</IncludePath>
             </VariousControls>
           </Cads>
           <Aads>
@@ -415,7 +415,7 @@
             <File>
               <FileName>startup_stm32f10x_hd.s</FileName>
               <FileType>2</FileType>
-              <FilePath>..\..\Libraries\CMSIS\startup\startup_stm32f10x_hd.s</FilePath>
+              <FilePath>..\..\libraries\CMSIS\startup\startup_stm32f10x_hd.s</FilePath>
             </File>
           </Files>
         </Group>
@@ -425,27 +425,27 @@
             <File>
               <FileName>core_cm3.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Libraries\CMSIS\core_cm3.c</FilePath>
+              <FilePath>..\..\libraries\CMSIS\core_cm3.c</FilePath>
             </File>
             <File>
               <FileName>core_cm3.h</FileName>
               <FileType>5</FileType>
-              <FilePath>..\..\Libraries\CMSIS\core_cm3.h</FilePath>
+              <FilePath>..\..\libraries\CMSIS\core_cm3.h</FilePath>
             </File>
             <File>
               <FileName>stm32f10x.h</FileName>
               <FileType>5</FileType>
-              <FilePath>..\..\Libraries\CMSIS\stm32f10x.h</FilePath>
+              <FilePath>..\..\libraries\CMSIS\stm32f10x.h</FilePath>
             </File>
             <File>
               <FileName>system_stm32f10x.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Libraries\CMSIS\system_stm32f10x.c</FilePath>
+              <FilePath>..\..\libraries\CMSIS\system_stm32f10x.c</FilePath>
             </File>
             <File>
               <FileName>system_stm32f10x.h</FileName>
               <FileType>5</FileType>
-              <FilePath>..\..\Libraries\CMSIS\system_stm32f10x.h</FilePath>
+              <FilePath>..\..\libraries\CMSIS\system_stm32f10x.h</FilePath>
             </File>
           </Files>
         </Group>
@@ -455,17 +455,17 @@
             <File>
               <FileName>misc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Libraries\FWlib\src\misc.c</FilePath>
+              <FilePath>..\..\libraries\FWlib\src\misc.c</FilePath>
             </File>
             <File>
               <FileName>stm32f10x_gpio.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Libraries\FWlib\src\stm32f10x_gpio.c</FilePath>
+              <FilePath>..\..\libraries\FWlib\src\stm32f10x_gpio.c</FilePath>
             </File>
             <File>
               <FileName>stm32f10x_rcc.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\Libraries\FWlib\src\stm32f10x_rcc.c</FilePath>
+              <FilePath>..\..\libraries\FWlib\src\stm32f10x_rcc.c</FilePath>
             </File>
           </Files>
         </Group>
@@ -475,47 +475,47 @@
             <File>
               <FileName>main.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\User\main.c</FilePath>
+              <FilePath>..\..\user\main.c</FilePath>
             </File>
             <File>
               <FileName>delay.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\User\SysTick\delay.c</FilePath>
+              <FilePath>..\..\delay\delay.c</FilePath>
             </File>
             <File>
               <FileName>delay.h</FileName>
               <FileType>5</FileType>
-              <FilePath>..\..\User\SysTick\delay.h</FilePath>
+              <FilePath>..\..\delay\delay.h</FilePath>
             </File>
             <File>
               <FileName>beep.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\User\beep\beep.c</FilePath>
+              <FilePath>..\..\beep\beep.c</FilePath>
             </File>
             <File>
               <FileName>beep.h</FileName>
               <FileType>5</FileType>
-              <FilePath>..\..\User\beep\beep.h</FilePath>
+              <FilePath>..\..\beep\beep.h</FilePath>
             </File>
             <File>
               <FileName>led.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\User\Led\led.c</FilePath>
+              <FilePath>..\..\led\led.c</FilePath>
             </File>
             <File>
               <FileName>led.h</FileName>
               <FileType>5</FileType>
-              <FilePath>..\..\User\Led\led.h</FilePath>
+              <FilePath>..\..\led\led.h</FilePath>
             </File>
             <File>
               <FileName>key.c</FileName>
               <FileType>1</FileType>
-              <FilePath>..\..\User\Key\key.c</FilePath>
+              <FilePath>..\..\key\key.c</FilePath>
             </File>
             <File>
               <FileName>key.h</FileName>
               <FileType>5</FileType>
-              <FilePath>..\..\User\Key\key.h</FilePath>
+              <FilePath>..\..\key\key.h</FilePath>
             </File>
           </Files>
         </Group>
