@@ -65,4 +65,84 @@ void BEEP_Alert(void)
     BEEP_Beep(600, 1200);
 }
 
+/**
+  * 作业：蜂鸣器三长三短交替响
+  *
+  * 长响 600ms，短响 200ms，每次响之间停 200ms，一轮结束后停 1000ms 再循环。
+  * 采用状态机 + 主循环 Tick 驱动，不占用定时器，也不阻塞按键扫描。
+  */
+#if BEEP_PATTERN_GROUPED
+static const uint16_t s_beep_on_ms[6]  = {600, 600, 600, 200, 200, 200};
+#else
+static const uint16_t s_beep_on_ms[6]  = {600, 200, 600, 200, 600, 200};
+#endif
+static const uint16_t s_beep_off_ms[6] = {200, 200, 200, 200, 200, 1000};
+
+static uint8_t  s_pattern_run   = 0;
+static uint8_t  s_pattern_step  = 0;
+static uint8_t  s_pattern_phase = 0;   /* 0：响；1：停 */
+static uint16_t s_pattern_tick  = 0;
+
+/**
+  * @brief  启动“三长三短交替响”，从头开始
+  */
+void BEEP_ThreeLongThreeShort_Start(void)
+{
+    s_pattern_run = 1;
+    s_pattern_step = 0;
+    s_pattern_phase = 0;
+    s_pattern_tick = 0;
+    BEEP_On();
+}
+
+/**
+  * @brief  停止“三长三短交替响”，并关闭蜂鸣器
+  */
+void BEEP_ThreeLongThreeShort_Stop(void)
+{
+    s_pattern_run = 0;
+    BEEP_Off();
+}
+
+/**
+  * @brief  模式节拍：主循环每 BEEP_PATTERN_TICK_MS 毫秒调用一次
+  */
+void BEEP_Pattern_Tick(void)
+{
+    uint16_t target;
+
+    if (!s_pattern_run)
+    {
+        return;
+    }
+
+    if (s_pattern_phase == 0U)
+    {
+        target = (uint16_t)(s_beep_on_ms[s_pattern_step] / BEEP_PATTERN_TICK_MS);
+    }
+    else
+    {
+        target = (uint16_t)(s_beep_off_ms[s_pattern_step] / BEEP_PATTERN_TICK_MS);
+    }
+
+    s_pattern_tick++;
+    if (s_pattern_tick < target)
+    {
+        return;
+    }
+
+    s_pattern_tick = 0;
+    if (s_pattern_phase == 0U)
+    {
+        s_pattern_phase = 1U;
+        BEEP_Off();
+    }
+    else
+    {
+        s_pattern_phase = 0U;
+        s_pattern_step = (uint8_t)((s_pattern_step + 1U) % 6U);
+        BEEP_On();
+    }
+}
+
 /*********************************************END OF FILE**********************/

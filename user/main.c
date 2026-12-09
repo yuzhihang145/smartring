@@ -13,9 +13,9 @@ static const LED_Name_TypeDef led_colors[] = {LED_G, LED_B, LED_R};
   * @brief  主函数
   *
   * KEY1：控制 LED 亮灭，上电初始点亮；点亮时按 绿→蓝→红 循环
-  * KEY2：控制蜂鸣器，按下开始响，再次按下停止响
-  *
-  * 说明：全程不使用 TIM/SysTick 定时器，延时均为软件循环
+ * KEY2：控制蜂鸣器“三长三短交替响”，按下开始，再次按下停止
+ *
+ * 说明：全程不使用 TIM/SysTick 定时器，延时均为软件循环
   */
 int main(void)
 {
@@ -69,11 +69,11 @@ int main(void)
                 beep_on = !beep_on;
                 if (beep_on)
                 {
-                    BEEP_On();
+                    BEEP_ThreeLongThreeShort_Start();
                 }
                 else
                 {
-                    BEEP_Off();
+                    BEEP_ThreeLongThreeShort_Stop();
                 }
             }
         }
@@ -91,6 +91,9 @@ int main(void)
                 LED_On(led_colors[color_index]);
             }
         }
+
+        /* 驱动蜂鸣器“三长三短交替响”节拍（非阻塞） */
+        BEEP_Pattern_Tick();
 
         Delay_ms(LOOP_DELAY_MS);
     }
