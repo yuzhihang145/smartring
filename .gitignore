@@ -4,7 +4,6 @@ Listing/
 
 # Keil project files
 *.uvopt
-*.uvprojx
 *.uvgui.*
 *.uvproj.saved_uv4
 *.bak
@@ -22,7 +21,6 @@ Listing/
 *.d
 
 # Binary files
-*.hex
 *.axf
 *.bin
 
