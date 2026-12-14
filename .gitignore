@@ -5,6 +5,7 @@ Listing/
 # Keil project files
 *.uvopt
 *.uvgui.*
+*.uvguix.*
 *.uvproj.saved_uv4
 *.bak
 
