@@ -3,6 +3,13 @@
 
 #include <stdint.h>
 
+/* 作业选择（统一入口 main.c 与中断文件共用）：
+ *   1=蜂鸣器短短长  2=蜂鸣器三长三短  3=按键控LED+蜂鸣器(轮询)
+ *   4=按键控LED+蜂鸣器(外部中断+定时器) */
+#ifndef HOMEWORK_SEL
+#define HOMEWORK_SEL  4
+#endif
+
 /*=============================================================================
  * 延时模块
  *=============================================================================*/
@@ -52,7 +59,22 @@ uint8_t KEY2_IsPressed(void);
  *=============================================================================*/
 void Homework1_Run(void);   /* 作业1：蜂鸣器短短长 */
 void Homework2_Run(void);   /* 作业2：蜂鸣器三长三短 */
-void Homework3_Run(void);   /* 作业3：按键控 LED + 蜂鸣器响/停 */
+void Homework3_Run(void);   /* 作业3：按键控 LED + 蜂鸣器响/停（轮询） */
+void Homework4_Run(void);   /* 作业4：按键控 LED + 蜂鸣器响/停（外部中断+定时器） */
+
+/*=============================================================================
+ * 作业4 中断相关（在 stm32f10x_it.c 的中断服务函数里使用）
+ *=============================================================================*/
+#if (HOMEWORK_SEL == 4)
+extern volatile uint8_t g_key1_event;   /* KEY1 按下事件 */
+extern volatile uint8_t g_key2_event;   /* KEY2 按下事件 */
+extern volatile uint8_t g_led_on;       /* LED 亮灭状态 */
+extern volatile uint8_t g_buzzer_on;    /* 蜂鸣器响停状态 */
+extern volatile uint16_t g_timer_1ms;   /* 1ms 时基计数 */
+void Homework4_TIM2_IRQHandler(void);
+void Homework4_EXTI0_IRQHandler(void);
+void Homework4_EXTI13_IRQHandler(void);
+#endif
 
 #endif /* __BSP_H */
 

@@ -25,8 +25,7 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "stm32f10x_it.h"
-
-extern void TimingDelay_Decrement(void);
+#include "bsp.h"
 
 /** @addtogroup STM32F10x_StdPeriph_Template
   * @{
@@ -157,6 +156,32 @@ void SysTick_Handler(void)
 /*void PPP_IRQHandler(void)
 {
 }*/
+
+#if (HOMEWORK_SEL == 4)
+/**
+  * @brief  TIM2 更新中断：作业4的 1ms 时基
+  */
+void TIM2_IRQHandler(void)
+{
+    Homework4_TIM2_IRQHandler();
+}
+
+/**
+  * @brief  EXTI0 中断：作业4 KEY1(PA0)
+  */
+void EXTI0_IRQHandler(void)
+{
+    Homework4_EXTI0_IRQHandler();
+}
+
+/**
+  * @brief  EXTI15_10 中断：作业4 KEY2(PC13)
+  */
+void EXTI15_10_IRQHandler(void)
+{
+    Homework4_EXTI13_IRQHandler();
+}
+#endif
 
 /**
   * @}
