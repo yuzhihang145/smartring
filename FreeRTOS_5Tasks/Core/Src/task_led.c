@@ -1,58 +1,43 @@
-/**
-  ******************************************************************************
-  * @file           : task_led.c
-  * @brief          : LED 任务：默认 500ms 闪烁，接收任务通知切换亮/灭/闪烁
-  ******************************************************************************
-  */
 #include "app_config.h"
 #include "task_led.h"
 
+/* 三色循环顺序：红 -> 绿 -> 蓝 */
+static const uint16_t s_color[3] = {LED_R_PIN, LED_G_PIN, LED_B_PIN};
+
+static void LED_AllOff(void)
+{
+    HAL_GPIO_WritePin(RGB_GPIO_PORT, LED_R_PIN | LED_G_PIN | LED_B_PIN, LED_OFF);
+}
+
+/* 每 50ms 被主任务调度一次 */
 void LED_Task(void *argument)
 {
     (void)argument;
-
-    LedMode_t mode = LED_MODE_BLINK;
-    uint8_t tick = 0;   /* 100ms 节拍计数 */
+    static uint8_t idx = 0;
+    static uint8_t cnt = 0;
 
     for (;;)
     {
-        uint32_t notifyValue = 0;
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
-        /* 每 100ms 检查一次任务通知（串口命令可切换 LED 模式） */
-        if (xTaskNotifyWait(0x00, 0xFFFFFFFF, &notifyValue, pdMS_TO_TICKS(100)) == pdTRUE)
+        if (g_ledMode == 0U)
         {
-            switch (notifyValue)
+            if (++cnt >= 10U)              /* 10 * 50ms = 500ms 换色 */
             {
-                case NOTIFY_LED_BLINK: mode = LED_MODE_BLINK; break;
-                case NOTIFY_LED_ON:    mode = LED_MODE_ON;    break;
-                case NOTIFY_LED_OFF:   mode = LED_MODE_OFF;   break;
-                default: break;
+                cnt = 0;
+                LED_AllOff();
+                HAL_GPIO_WritePin(RGB_GPIO_PORT, s_color[idx], LED_ON);
+                idx = (idx + 1U) % 3U;
             }
         }
-
-        switch (mode)
+        else
         {
-            case LED_MODE_BLINK:
-                if (++tick >= 5)          /* 100ms × 5 = 500ms 翻转一次 */
-                {
-                    HAL_GPIO_TogglePin(LED_GPIO_PORT, LED_GPIO_PIN);
-                    tick = 0;
-                }
-                break;
-
-            case LED_MODE_ON:
-                HAL_GPIO_WritePin(LED_GPIO_PORT, LED_GPIO_PIN, LED_ON_STATE);
-                tick = 0;
-                break;
-
-            case LED_MODE_OFF:
-                HAL_GPIO_WritePin(LED_GPIO_PORT, LED_GPIO_PIN, LED_OFF_STATE);
-                tick = 0;
-                break;
-
-            default:
-                mode = LED_MODE_BLINK;
-                break;
+            cnt = 0;
+            LED_AllOff();
+            if (g_ledMode <= 3U)
+            {
+                HAL_GPIO_WritePin(RGB_GPIO_PORT, s_color[g_ledMode - 1U], LED_ON);
+            }
         }
     }
 }

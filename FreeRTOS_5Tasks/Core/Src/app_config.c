@@ -4,76 +4,76 @@
 #include "task_key.h"
 #include "task_usart.h"
 #include "task_dht11.h"
-#include "task_usart.h"
 
-/* ==================== 全局句柄定义 ==================== */
-TaskHandle_t g_ledTaskHandle;
-TaskHandle_t g_beepTaskHandle;
-TaskHandle_t g_keyTaskHandle;
-TaskHandle_t g_usartTaskHandle;
-TaskHandle_t g_dhtTaskHandle;
+TaskHandle_t g_ledTaskHandle, g_beepTaskHandle, g_keyTaskHandle;
+TaskHandle_t g_usartTaskHandle, g_dhtTaskHandle, g_mainTaskHandle;
+QueueHandle_t g_keyQueue, g_uartRxQueue;
 
-QueueHandle_t g_keyQueue;
-QueueHandle_t g_dhtQueue;
-QueueHandle_t g_uartRxQueue;
+volatile uint8_t g_ledMode = 0;
+volatile uint8_t g_dhtReadNow = 0;
 
-/* ==================== 队列初始化 ==================== */
 void App_InitQueues(void)
 {
-    /* 按键事件队列：容量 8，快速丢弃旧的按键事件 */
     g_keyQueue = xQueueCreate(8, sizeof(uint8_t));
-    /* 温湿度队列：容量 4，DHT11 2s 一次，不会被覆盖 */
-    g_dhtQueue = xQueueCreate(4, sizeof(DHT11_Data_t));
-    /* 串口接收队列：容量 16，中断中写入，任务中读取 */
     g_uartRxQueue = xQueueCreate(16, sizeof(uint8_t));
-
     configASSERT(g_keyQueue);
-    configASSERT(g_dhtQueue);
     configASSERT(g_uartRxQueue);
 }
 
-/* ==================== 任务创建 ==================== */
-void App_CreateTasks(void)
+/* 主任务：10ms 时间片轮转，逐个唤醒子任务 */
+static void Main_Task(void *argument)
 {
-    /* 任务名        函数            栈深   参数  优先级     句柄 */
-    xTaskCreate(LED_Task,   "LED",    128, NULL, 2, &g_ledTaskHandle);
-    xTaskCreate(BEEP_Task,  "BEEP",   128, NULL, 3, &g_beepTaskHandle);
-    xTaskCreate(KEY_Task,   "KEY",    128, NULL, 3, &g_keyTaskHandle);
-    xTaskCreate(USART_Task, "USART",  256, NULL, 4, &g_usartTaskHandle);
-    xTaskCreate(DHT_Task,   "DHT11",  256, NULL, 2, &g_dhtTaskHandle);
+    (void)argument;
+    for (;;)
+    {
+        xTaskNotifyGive(g_ledTaskHandle);
+        vTaskDelay(pdMS_TO_TICKS(TIME_SLICE_MS));
+        xTaskNotifyGive(g_beepTaskHandle);
+        vTaskDelay(pdMS_TO_TICKS(TIME_SLICE_MS));
+        xTaskNotifyGive(g_keyTaskHandle);
+        vTaskDelay(pdMS_TO_TICKS(TIME_SLICE_MS));
+        xTaskNotifyGive(g_usartTaskHandle);
+        vTaskDelay(pdMS_TO_TICKS(TIME_SLICE_MS));
+        xTaskNotifyGive(g_dhtTaskHandle);
+        vTaskDelay(pdMS_TO_TICKS(TIME_SLICE_MS));
+    }
 }
 
-/* ==================== Tick Hook：维持 HAL 时基 ==================== */
+void App_CreateTasks(void)
+{
+    xTaskCreate(LED_Task,   "LED",   128, NULL, 2, &g_ledTaskHandle);
+    xTaskCreate(BEEP_Task,  "BEEP",  128, NULL, 2, &g_beepTaskHandle);
+    xTaskCreate(KEY_Task,   "KEY",   128, NULL, 2, &g_keyTaskHandle);
+    xTaskCreate(USART_Task, "USART", 192, NULL, 3, &g_usartTaskHandle);
+    xTaskCreate(DHT_Task,   "DHT11", 192, NULL, 2, &g_dhtTaskHandle);
+    xTaskCreate(Main_Task,  "MAIN",  128, NULL, 4, &g_mainTaskHandle);
+}
+
 void vApplicationTickHook(void)
 {
     HAL_IncTick();
 }
 
-/* ==================== 断言失败 ==================== */
 void vAssertCalled(const char *file, unsigned long line)
 {
-    taskDISABLE_INTERRUPTS();
-    /* 调试时在此处打断点，查看 file 与 line 定位失败的断言 */
     (void)file;
     (void)line;
+    taskDISABLE_INTERRUPTS();
     for (;;);
 }
 
-/* ==================== FreeRTOS 钩子函数 ==================== */
 void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName)
 {
     (void)xTask;
-    /* 栈溢出：先打印任务名，再停机，便于定位（等待调试器查看 pcTaskName） */
-    USART_SendString("\r\n[FATAL] Stack overflow in task: ");
+    USART_SendString("\r\n[FATAL] Stack overflow: ");
     USART_SendString(pcTaskName);
-    USART_SendString("\r\n");
     taskDISABLE_INTERRUPTS();
     for (;;);
 }
 
 void vApplicationMallocFailedHook(void)
 {
-    USART_SendString("\r\n[FATAL] Malloc failed!\r\n");
+    USART_SendString("\r\n[FATAL] Malloc failed\r\n");
     taskDISABLE_INTERRUPTS();
     for (;;);
 }

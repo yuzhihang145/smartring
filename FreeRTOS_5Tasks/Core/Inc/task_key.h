@@ -3,4 +3,4 @@
 
 void KEY_Task(void *argument);
 
-#endif /* __TASK_KEY_H */
+#endif

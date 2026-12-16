@@ -31,8 +31,9 @@ int main(void)
     MX_USART1_UART_Init();
 
     USART_SendString("\r\n========================================\r\n");
-    USART_SendString(" FreeRTOS 5-Task Demo  (STM32F103C8T6)\r\n");
-    USART_SendString(" Tasks: LED / BEEP / KEY / USART / DHT11\r\n");
+    USART_SendString(" FreeRTOS  MAIN + 5 SUB-TASKS\r\n");
+    USART_SendString(" 10ms time-slice: LED/BEEP/KEY/UART/DHT11\r\n");
+    USART_SendString(" DHT11 DATA = PE6, 3V3. Send 'T'+Enter to read\r\n");
     USART_SendString(" Input 'H' + Enter for help\r\n");
     USART_SendString("========================================\r\n");
 
@@ -83,35 +84,35 @@ static void MX_GPIO_Init(void)
 
     __HAL_RCC_GPIOA_CLK_ENABLE();
     __HAL_RCC_GPIOB_CLK_ENABLE();
-    __HAL_RCC_GPIOC_CLK_ENABLE();
+    __HAL_RCC_GPIOE_CLK_ENABLE();
 
-    /* PC13：板载 LED，推挽输出，初始熄灭 */
-    HAL_GPIO_WritePin(LED_GPIO_PORT, LED_GPIO_PIN, LED_OFF_STATE);
-    GPIO_InitStruct.Pin = LED_GPIO_PIN;
+    /* RGB 三色灯 PB0/PB1/PB5，低电平点亮，初始全灭 */
+    HAL_GPIO_WritePin(RGB_GPIO_PORT, LED_R_PIN | LED_G_PIN | LED_B_PIN, LED_OFF);
+    GPIO_InitStruct.Pin = LED_R_PIN | LED_G_PIN | LED_B_PIN;
     GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
     GPIO_InitStruct.Pull = GPIO_NOPULL;
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-    HAL_GPIO_Init(LED_GPIO_PORT, &GPIO_InitStruct);
+    HAL_GPIO_Init(RGB_GPIO_PORT, &GPIO_InitStruct);
 
-    /* PB12：蜂鸣器，推挽输出，初始关闭 */
-    HAL_GPIO_WritePin(BEEP_GPIO_PORT, BEEP_GPIO_PIN, BEEP_OFF_STATE);
-    GPIO_InitStruct.Pin = BEEP_GPIO_PIN;
+    /* PA8：蜂鸣器，推挽输出，初始关闭 */
+    HAL_GPIO_WritePin(BEEP_GPIO_PORT, BEEP_PIN, BEEP_OFF);
+    GPIO_InitStruct.Pin = BEEP_PIN;
     GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
     GPIO_InitStruct.Pull = GPIO_NOPULL;
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
     HAL_GPIO_Init(BEEP_GPIO_PORT, &GPIO_InitStruct);
 
     /* PA0：按键输入，内部下拉 */
-    GPIO_InitStruct.Pin = KEY_GPIO_PIN;
+    GPIO_InitStruct.Pin = KEY_PIN;
     GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
     GPIO_InitStruct.Pull = GPIO_PULLDOWN;
     HAL_GPIO_Init(KEY_GPIO_PORT, &GPIO_InitStruct);
 
-    /* PA1：DHT11 数据线，初始为上拉输入；DHT11 任务中会切换输入输出模式 */
-    GPIO_InitStruct.Pin = DHT11_GPIO_PIN;
+    /* PE6：DHT11 数据线，初始上拉输入；读写时由任务切换方向 */
+    GPIO_InitStruct.Pin = DHT_PIN;
     GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
     GPIO_InitStruct.Pull = GPIO_PULLUP;
-    HAL_GPIO_Init(DHT11_GPIO_PORT, &GPIO_InitStruct);
+    HAL_GPIO_Init(DHT_GPIO_PORT, &GPIO_InitStruct);
 }
 
 /* ==================== USART1 初始化：PA9-TX / PA10-RX, 115200-8-N-1 ==================== */

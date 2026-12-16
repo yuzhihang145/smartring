@@ -1,47 +1,40 @@
-/**
-  ******************************************************************************
-  * @file           : task_key.c
-  * @brief          : KEY 任务：10ms 扫描按键，消抖并区分短按/长按，
-  *                    通过队列 g_keyQueue 通知 BEEP 任务
-  ******************************************************************************
-  */
 #include "app_config.h"
 #include "task_key.h"
 
+/* 每 50ms 被主任务调度一次；非阻塞边沿检测 + 计时 */
 void KEY_Task(void *argument)
 {
     (void)argument;
-    uint8_t lastState = 0;
+    static uint8_t last = 0U;
+    static uint8_t debounce = 0U;
+    static uint16_t holdMs = 0U;
+    uint8_t cur, ev;
 
     for (;;)
     {
-        uint8_t curState =
-            (HAL_GPIO_ReadPin(KEY_GPIO_PORT, KEY_GPIO_PIN) == KEY_PRESSED_STATE) ? 1U : 0U;
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
-        /* 检测按下沿 */
-        if ((curState == 1U) && (lastState == 0U))
+        cur = (HAL_GPIO_ReadPin(KEY_GPIO_PORT, KEY_PIN) == KEY_PRESSED) ? 1U : 0U;
+
+        if (cur == last)
         {
-            vTaskDelay(pdMS_TO_TICKS(20));   /* 消抖 */
-
-            if (HAL_GPIO_ReadPin(KEY_GPIO_PORT, KEY_GPIO_PIN) == KEY_PRESSED_STATE)
-            {
-                uint32_t holdMs = 0;
-
-                /* 统计按住时长，最长统计 1.5s */
-                while ((HAL_GPIO_ReadPin(KEY_GPIO_PORT, KEY_GPIO_PIN) == KEY_PRESSED_STATE)
-                       && (holdMs < 1500U))
-                {
-                    vTaskDelay(pdMS_TO_TICKS(50));
-                    holdMs += 50U;
-                }
-
-                /* 1 = 短按，2 = 长按（>= 1s） */
-                uint8_t event = (holdMs >= 1000U) ? 2U : 1U;
-                xQueueSend(g_keyQueue, &event, 0);
-            }
+            if (debounce < 2U) debounce++;
+        }
+        else
+        {
+            debounce = 0U;
+            last = cur;
         }
 
-        lastState = curState;
-        vTaskDelay(pdMS_TO_TICKS(10));
+        if (cur == 1U)
+        {
+            if (holdMs < 1500U) holdMs += 50U;
+        }
+        else if (last == 0U && debounce >= 2U && holdMs >= 50U)
+        {
+            ev = (holdMs >= 1000U) ? 2U : 1U;   /* 长按 / 短按 */
+            xQueueSend(g_keyQueue, &ev, 0);
+            holdMs = 0U;
+        }
     }
 }
