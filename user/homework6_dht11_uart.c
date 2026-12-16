@@ -5,10 +5,15 @@
   *   - 串口助手（USART1，115200-8-N-1）发送单个字符 '1'
   *     -> 返回当前温度、湿度；传感器没接或读失败会返回 Error
   *
-  * 硬件（野火指南者 F103VET6）：
-  *   DHT11 DATA = PB9（板上 U16 接口，已有 4.7K 上拉，无需外接电阻）
-  *   VCC 接 3V3，GND 接 GND
+  * 硬件（野火 F103VET6）：
+  *   DHT11 DATA ：自动探测 PB9 与 PE6
+  *                 - 野火指南者板载温湿度接口 = PE6（把模块插在专用座子即用这个）
+  *                 - 自己用杜邦线接出来的，常见接法 = PB9
+  *   VCC 接 3V3，GND 接 GND（必须与开发板共地）
   *   USART1_TX = PA9、USART1_RX = PA10（板载 CH340 USB 转串口）
+  *
+  * 上电后会打印探测结果，例如 "DHT11 found on PE6"，
+  * 若两个引脚都没反应则打印 "DHT11 not found... check wiring"。
   *
   * 说明：串口用轮询方式接收，DHT11 时序用 SysTick 轮询精确延时，
   *       不开启任何中断，不与其它作业冲突。
@@ -18,12 +23,15 @@
 
 #if (HOMEWORK_SEL == 6)
 
-#define DHT11_PORT      GPIOB
-#define DHT11_PIN       GPIO_Pin_9
+/*---- 两个候选引脚：PB9（杜邦线常用） 与 PE6（野火板载温湿度座） ----*/
+#define DHT11_PORT_B      GPIOB
+#define DHT11_PIN_B       GPIO_Pin_9
+#define DHT11_PORT_E      GPIOE
+#define DHT11_PIN_E       GPIO_Pin_6
 
-#define DHT11_LOW()     GPIO_ResetBits(DHT11_PORT, DHT11_PIN)
-#define DHT11_HIGH()    GPIO_SetBits(DHT11_PORT, DHT11_PIN)
-#define DHT11_READ()    GPIO_ReadInputDataBit(DHT11_PORT, DHT11_PIN)
+static GPIO_TypeDef *s_dht_port = GPIOB;      /* 探测后锁定 */
+static uint16_t       s_dht_pin  = GPIO_Pin_9;
+static const char    *s_dht_name = "PB9";
 
 /*=============================================================================
  * 精确微秒延时：SysTick 轮询 COUNTFLAG，不开启 TICKINT（不进中断）
@@ -40,29 +48,30 @@ static void Delay_us(uint32_t us)
 }
 
 /*=============================================================================
- * DHT11 单总线时序
+ * DHT11 单总线时序（基于当前探测到的引脚）
  *=============================================================================*/
 static void DHT11_Mode_Out(void)
 {
     GPIO_InitTypeDef g;
-    g.GPIO_Pin   = DHT11_PIN;
+    g.GPIO_Pin   = s_dht_pin;
     g.GPIO_Mode  = GPIO_Mode_Out_PP;
     g.GPIO_Speed = GPIO_Speed_50MHz;
-    GPIO_Init(DHT11_PORT, &g);
+    GPIO_Init(s_dht_port, &g);
 }
 
 static void DHT11_Mode_In(void)
 {
     GPIO_InitTypeDef g;
-    g.GPIO_Pin  = DHT11_PIN;
-    g.GPIO_Mode = GPIO_Mode_IN_FLOATING;   /* 板上有 4.7K 上拉 */
-    GPIO_Init(DHT11_PORT, &g);
+    g.GPIO_Pin  = s_dht_pin;
+    g.GPIO_Mode = GPIO_Mode_IPU;               /* 内部上拉，外接模块没上拉时也能稳定 */
+    GPIO_Init(s_dht_port, &g);
 }
 
-static void DHT11_Init(void)
+static void DHT11_Low(void)  { GPIO_ResetBits(s_dht_port, s_dht_pin); }
+static void DHT11_High(void) { GPIO_SetBits(s_dht_port, s_dht_pin); }
+static uint8_t DHT11_Read(void)
 {
-    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOB, ENABLE);
-    DHT11_Mode_In();      /* 空闲保持输入，由上拉拉高 */
+    return (uint8_t)GPIO_ReadInputDataBit(s_dht_port, s_dht_pin);
 }
 
 /* 读一个字节（8 位）*/
@@ -74,49 +83,51 @@ static uint8_t DHT11_ReadByte(void)
     for (i = 0; i < 8; i++)
     {
         t = 0;
-        while (DHT11_READ() == 0)           /* 等 50us 低电平起始结束 */
+        while (DHT11_Read() == 0)               /* 等 50us 低电平起始结束 */
         {
-            if (++t > 200000) return 0;
+            if (++t > 1000UL) return 0;
+            Delay_us(1);
         }
-        Delay_us(35);                        /* 35us 后采样：高=1，低=0 */
+        Delay_us(40);                            /* 40us 后采样：高=1，低=0 */
         dat <<= 1;
-        if (DHT11_READ() != 0) dat |= 1;
+        if (DHT11_Read() != 0) dat |= 1;
 
         t = 0;
-        while (DHT11_READ() != 0)           /* 等本 bit 高电平结束 */
+        while (DHT11_Read() != 0)               /* 等本 bit 高电平结束 */
         {
-            if (++t > 200000) return 0;
+            if (++t > 1000UL) return 0;
+            Delay_us(1);
         }
     }
     return dat;
 }
 
-/* 读一帧：返回 0=成功，1=无响应，2=无响应高，3=校验失败 */
-static uint8_t DHT11_Read(uint8_t *temp, uint8_t *humi)
+/* 读一帧：返回 0=成功，1=无响应(一直高)，2=无响应高(一直低)，3=校验失败 */
+static uint8_t DHT11_ReadFrame(uint8_t *temp, uint8_t *humi)
 {
     uint8_t buf[5], i;
     uint32_t t;
 
     /* 起始信号：主机拉低 >=18ms，再拉高 20~40us */
     DHT11_Mode_Out();
-    DHT11_LOW();
+    DHT11_Low();
     Delay_ms(20);
-    DHT11_HIGH();
+    DHT11_High();
     Delay_us(30);
     DHT11_Mode_In();
 
     /* 等 DHT11 响应低电平（80us）*/
     t = 0;
-    while (DHT11_READ() != 0)
+    while (DHT11_Read() != 0)
     {
-        if (++t > 200000) return 1;
+        if (++t > 200000UL) return 1;
         Delay_us(1);
     }
     /* 等 DHT11 响应高电平（80us）*/
     t = 0;
-    while (DHT11_READ() == 0)
+    while (DHT11_Read() == 0)
     {
-        if (++t > 200000) return 2;
+        if (++t > 200000UL) return 2;
         Delay_us(1);
     }
 
@@ -133,6 +144,19 @@ static uint8_t DHT11_Read(uint8_t *temp, uint8_t *humi)
     *humi = buf[0];      /* 湿度整数 */
     *temp = buf[2];      /* 温度整数 */
     return 0;
+}
+
+/* 在指定引脚上试读一次：0=成功 */
+static uint8_t DHT11_Try(GPIO_TypeDef *port, uint16_t pin,
+                         const char *name, uint8_t *temp, uint8_t *humi)
+{
+    uint8_t ret;
+    s_dht_port = port;
+    s_dht_pin  = pin;
+    s_dht_name = name;
+    ret = DHT11_ReadFrame(temp, humi);
+    DHT11_Mode_In();                 /* 试完恢复输入，避免占用引脚 */
+    return ret;
 }
 
 /*=============================================================================
@@ -192,14 +216,35 @@ static void USART1_Init(uint32_t baud)
  *=============================================================================*/
 void Homework6_Run(void)
 {
-    uint8_t temp, humi, ret, cmd;
+    uint8_t temp = 0, humi = 0, ret, cmd;
 
     USART1_Init(115200);
-    DHT11_Init();
     LED_Init();
     LED_On(LED_G);                    /* 绿灯亮表示程序运行中 */
 
+    /* PB9 与 PE6 的时钟都打开 */
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOB | RCC_APB2Periph_GPIOE, ENABLE);
+
     Delay_ms(1000);                   /* DHT11 上电稳定 */
+
+    /* 自动探测：先 PB9，再 PE6（野火板载温湿度座）*/
+    if (DHT11_Try(DHT11_PORT_B, DHT11_PIN_B, "PB9", &temp, &humi) == 0)
+    {
+        USART1_SendStr("DHT11 found on PB9\r\n");
+    }
+    else if (DHT11_Try(DHT11_PORT_E, DHT11_PIN_E, "PE6", &temp, &humi) == 0)
+    {
+        USART1_SendStr("DHT11 found on PE6\r\n");
+    }
+    else
+    {
+        s_dht_port = DHT11_PORT_B;
+        s_dht_pin  = DHT11_PIN_B;
+        s_dht_name = "PB9";
+        DHT11_Mode_In();
+        USART1_SendStr("DHT11 not found on PB9/PE6. Check VCC/GND/OUT wiring.\r\n");
+    }
+
     USART1_SendStr("DHT11 Ready. Send '1' to read.\r\n");
 
     while (1)
@@ -209,7 +254,7 @@ void Homework6_Run(void)
             cmd = (uint8_t)USART_ReceiveData(USART1);
             if (cmd == '1')
             {
-                ret = DHT11_Read(&temp, &humi);
+                ret = DHT11_ReadFrame(&temp, &humi);
                 if (ret == 0)
                 {
                     USART1_SendStr("Temp: ");
@@ -222,7 +267,9 @@ void Homework6_Run(void)
                 {
                     USART1_SendStr("DHT11 Error(");
                     USART1_SendChar((uint8_t)('0' + ret));
-                    USART1_SendStr(")\r\n");
+                    USART1_SendStr(") on ");
+                    USART1_SendStr(s_dht_name);
+                    USART1_SendStr("\r\n");
                 }
             }
             else if (cmd == '?')

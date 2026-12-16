@@ -1,16 +1,16 @@
-串口烧录 HEX 文件校验值 (checksums)
-生成时间: 2026-12-14 17:56:13
-校验命令(mcuisp 下载成功后可用 certutil 或在线工具比对):
-  Windows: certutil -hashfile <文件名> MD5
-
---- 主程序 作业4 (按键控LED+蜂鸣器, 中断+定时器) ---
-文件名: Hex_ZH.hex
-大小: 8143 字节
-MD5   : c54e57ed1a9ce6be0d6476b6357e9816
-SHA256: 9895e30f34e64825d13fa034913060da60d9b05735cd93aead0e16a8722f71c9
-
---- 烧录验证程序 (上电 LED 绿蓝红轮流 + 蜂鸣器响, 无需按键) ---
-文件名: Verify_LED_BEEP.hex
-大小: 4408 字节
-MD5   : 05f78115bc5e54c4d4f6cb832562268c
-SHA256: 44738098f7e0f0e877243ceb204c56ee6a484f6bbd4d7c57868a079e4be2f1ef
+串口烧录 HEX 文件校验值 (checksums)
+生成时间: 2026-12-16 09:05:58
+校验命令(mcuisp 下载成功后可用 certutil 或在线工具比对):
+  Windows: certutil -hashfile <文件名> MD5
+
+--- 主程序 作业6 (DHT11温湿度+串口命令, 自动探测 PB9/PE6) ---
+文件名: Hex_ZH.hex
+大小: 8990 字节
+MD5   : 86c98440eb5d6ac2525c3a279415282a
+SHA256: c73f869ca3605f6bedc27f9436d2da86709ad1a26c82046ee616af2419adcee2
+
+--- 烧录验证程序 (上电 LED 绿蓝红轮流 + 蜂鸣器响, 无需按键) ---
+文件名: Verify_LED_BEEP.hex
+大小: 4408 字节
+MD5   : 05f78115bc5e54c4d4f6cb832562268c
+SHA256: 44738098f7e0f0e877243ceb204c56ee6a484f6bbd4d7c57868a079e4be2f1ef
