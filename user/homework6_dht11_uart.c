@@ -216,7 +216,7 @@ static void USART1_Init(uint32_t baud)
  *=============================================================================*/
 void Homework6_Run(void)
 {
-    uint8_t temp = 0, humi = 0, ret, cmd;
+    uint8_t temp = 0, humi = 0, ret, cmd, retry;
 
     USART1_Init(115200);
     LED_Init();
@@ -254,7 +254,18 @@ void Homework6_Run(void)
             cmd = (uint8_t)USART_ReceiveData(USART1);
             if (cmd == '1')
             {
-                ret = DHT11_ReadFrame(&temp, &humi);
+                /* DHT11 两次测量之间必须间隔 >= 2 秒，否则传感器不应答。
+                   上电探测已读过一次，这里先等 2 秒再读；失败再等 2 秒重试，最多 3 次。 */
+                ret = 1;
+                for (retry = 0; retry < 3; retry++)
+                {
+                    Delay_ms(2000);
+                    ret = DHT11_ReadFrame(&temp, &humi);
+                    if (ret == 0)
+                    {
+                        break;
+                    }
+                }
                 if (ret == 0)
                 {
                     USART1_SendStr("Temp: ");

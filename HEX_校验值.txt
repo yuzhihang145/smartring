@@ -1,13 +1,13 @@
 串口烧录 HEX 文件校验值 (checksums)
-生成时间: 2026-12-16 09:05:58
+生成时间: 2026-12-16 09:17:45
 校验命令(mcuisp 下载成功后可用 certutil 或在线工具比对):
   Windows: certutil -hashfile <文件名> MD5
 
---- 主程序 作业6 (DHT11温湿度+串口命令, 自动探测 PB9/PE6) ---
+--- 主程序 作业6 (DHT11温湿度+串口命令, 自动探测 PB9/PE6, 读取间隔2秒+重试) ---
 文件名: Hex_ZH.hex
-大小: 8990 字节
-MD5   : 86c98440eb5d6ac2525c3a279415282a
-SHA256: c73f869ca3605f6bedc27f9436d2da86709ad1a26c82046ee616af2419adcee2
+大小: 9072 字节
+MD5   : 168433b10da48577f37526d1470c78d6
+SHA256: 6c324d79a3a08baac4af1f0a3d8c4ccec509c77d92f1324e293cfc3f884e26b8
 
 --- 烧录验证程序 (上电 LED 绿蓝红轮流 + 蜂鸣器响, 无需按键) ---
 文件名: Verify_LED_BEEP.hex
