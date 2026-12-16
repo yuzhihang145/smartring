@@ -477,6 +477,11 @@
               <FileType>1</FileType>
               <FilePath>..\..\libraries\FWlib\src\stm32f10x_tim.c</FilePath>
             </File>
+            <File>
+              <FileName>stm32f10x_usart.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\libraries\FWlib\src\stm32f10x_usart.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -516,6 +521,11 @@
               <FileName>homework4_key_led_beep_it.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\user\homework4_key_led_beep_it.c</FilePath>
+            </File>
+            <File>
+              <FileName>homework5_systick_uart.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\user\homework5_systick_uart.c</FilePath>
             </File>
             <File>
               <FileName>stm32f10x_it.c</FileName>

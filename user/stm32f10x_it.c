@@ -137,7 +137,9 @@ void PendSV_Handler(void)
   */
 void SysTick_Handler(void)
 {
-
+#if (HOMEWORK_SEL == 5)
+    Homework5_SysTick_IRQHandler();
+#endif
 }
 
 
@@ -156,6 +158,16 @@ void SysTick_Handler(void)
 /*void PPP_IRQHandler(void)
 {
 }*/
+
+#if (HOMEWORK_SEL == 5)
+/**
+  * @brief  USART1 接收中断：作业5的串口命令 1/2/3/4
+  */
+void USART1_IRQHandler(void)
+{
+    Homework5_USART1_IRQHandler();
+}
+#endif
 
 #if (HOMEWORK_SEL == 4)
 /**

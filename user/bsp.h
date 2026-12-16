@@ -5,9 +5,10 @@
 
 /* 作业选择（统一入口 main.c 与中断文件共用）：
  *   1=蜂鸣器短短长  2=蜂鸣器三长三短  3=按键控LED+蜂鸣器(轮询)
- *   4=按键控LED+蜂鸣器(外部中断+定时器) */
+ *   4=按键控LED+蜂鸣器(外部中断+定时器)
+ *   5=SysTick精准控制红绿蓝三色循环(500ms)+串口1/2/3/4控制(默认) */
 #ifndef HOMEWORK_SEL
-#define HOMEWORK_SEL  4
+#define HOMEWORK_SEL  5
 #endif
 
 /*=============================================================================
@@ -61,6 +62,7 @@ void Homework1_Run(void);   /* 作业1：蜂鸣器短短长 */
 void Homework2_Run(void);   /* 作业2：蜂鸣器三长三短 */
 void Homework3_Run(void);   /* 作业3：按键控 LED + 蜂鸣器响/停（轮询） */
 void Homework4_Run(void);   /* 作业4：按键控 LED + 蜂鸣器响/停（外部中断+定时器） */
+void Homework5_Run(void);   /* 作业5：SysTick红绿蓝500ms循环 + 串口1/2/3/4控制 */
 
 /*=============================================================================
  * 作业4 中断相关（在 stm32f10x_it.c 的中断服务函数里使用）
@@ -74,6 +76,14 @@ extern volatile uint16_t g_timer_1ms;   /* 1ms 时基计数 */
 void Homework4_TIM2_IRQHandler(void);
 void Homework4_EXTI0_IRQHandler(void);
 void Homework4_EXTI13_IRQHandler(void);
+#endif
+
+/*=============================================================================
+ * 作业5 中断相关（在 stm32f10x_it.c 的中断服务函数里使用）
+ *=============================================================================*/
+#if (HOMEWORK_SEL == 5)
+void Homework5_SysTick_IRQHandler(void);   /* SysTick 1ms 时基：红绿蓝循环 */
+void Homework5_USART1_IRQHandler(void);    /* USART1 接收命令 1/2/3/4 */
 #endif
 
 #endif /* __BSP_H */

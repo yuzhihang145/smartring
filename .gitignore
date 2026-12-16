@@ -28,6 +28,7 @@ Listing/
 # Log files
 *.log
 *.build_log.htm
+build_log.txt
 
 # List files
 *.lst
