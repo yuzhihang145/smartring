@@ -528,6 +528,11 @@
               <FilePath>..\..\user\homework5_systick_uart.c</FilePath>
             </File>
             <File>
+              <FileName>homework6_dht11_uart.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\user\homework6_dht11_uart.c</FilePath>
+            </File>
+            <File>
               <FileName>stm32f10x_it.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\user\stm32f10x_it.c</FilePath>

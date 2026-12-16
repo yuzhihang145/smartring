@@ -6,7 +6,8 @@
   *   2 = 蜂鸣器 三长三短交替响
   *   3 = 按键控制 LED + 蜂鸣器响/停（轮询）
   *   4 = 按键控制 LED + 蜂鸣器响/停（外部中断 + 定时器）
-  *   5 = SysTick 精准控制红绿蓝三色循环(500ms) + 串口命令控制（默认）
+  *   5 = SysTick 精准控制红绿蓝三色循环(500ms) + 串口命令控制
+  *   6 = DHT11 温湿度检测(PB9) + 串口发 1 返回温湿度（默认）
   */
 #include "bsp.h"
 
@@ -15,6 +16,7 @@ void Homework2_Run(void);
 void Homework3_Run(void);
 void Homework4_Run(void);
 void Homework5_Run(void);
+void Homework6_Run(void);
 
 int main(void)
 {
@@ -26,8 +28,10 @@ int main(void)
     Homework3_Run();
 #elif (HOMEWORK_SEL == 4)
     Homework4_Run();
-#else
+#elif (HOMEWORK_SEL == 5)
     Homework5_Run();
+#else
+    Homework6_Run();
 #endif
 
     while (1);
