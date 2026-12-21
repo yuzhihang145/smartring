@@ -89,25 +89,49 @@ static void DBG_SendHex16(uint16_t v)
 }
 
 /*=============================================================================
- * DHT11（与作业6 相同的单总线时序，独立的静态实现）
+ * DHT11（单总线时序 + 引脚表，对齐已验证的参考代码）
+ *   候选引脚：PE6(板载温湿度座) / PB6 / PC4 / PC13(排针) / PB9(杜邦线常见)
  *=============================================================================*/
-#define DHT11_PORT_B      GPIOB
-#define DHT11_PIN_B       GPIO_Pin_9
-#define DHT11_PORT_E      GPIOE
-#define DHT11_PIN_E       GPIO_Pin_6
-
-static GPIO_TypeDef *s_dht_port = GPIOB;
-static uint16_t       s_dht_pin  = GPIO_Pin_9;
-
-static void Delay_us(uint32_t us)
+typedef struct
 {
-    SysTick->LOAD = us * (SystemCoreClock / 1000000UL) - 1UL;
+    GPIO_TypeDef *port;
+    uint16_t      pin;
+    const char   *name;
+} DHT11_PinTypeDef;
+
+static const DHT11_PinTypeDef s_dht_pins[] = {
+    { GPIOE, GPIO_Pin_6,  "PE6" },   /* 野火板载温湿度座（模块自带 4.7k 上拉） */
+    { GPIOB, GPIO_Pin_6,  "PB6" },   /* 排针 J11 */
+    { GPIOC, GPIO_Pin_4,  "PC4" },   /* 排针 J11 */
+    { GPIOC, GPIO_Pin_13, "PC13" },  /* 排针 J11 */
+    { GPIOB, GPIO_Pin_9,  "PB9" }    /* 杜邦线常见接法 */
+};
+#define DHT11_PIN_CNT  (sizeof(s_dht_pins) / sizeof(s_dht_pins[0]))
+
+static GPIO_TypeDef *s_dht_port = GPIOE;
+static uint16_t       s_dht_pin  = GPIO_Pin_6;
+static const char    *s_dht_name = "PE6";
+static uint8_t        s_dht_idx  = 0;
+
+/* 24 位自由运行 SysTick 时基（HCLK 72MHz，不进中断），与参考代码 Timebase 一致。
+   每次读字节要连续多次精确短延时，自由运行时基比“反复重载 LOAD/VAL”更稳。 */
+static void DHT11_Timebase_Init(void)
+{
+    SysTick->LOAD = 0x00FFFFFFUL;
     SysTick->VAL  = 0UL;
     SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk | SysTick_CTRL_ENABLE_Msk;
-    while ((SysTick->CTRL & SysTick_CTRL_COUNTFLAG_Msk) == 0UL)
+}
+static uint32_t DHT11_Elapsed(uint32_t start)
+{
+    return (start - SysTick->VAL) & 0x00FFFFFFUL;   /* 向下计数，自动处理回绕 */
+}
+static void Delay_us(uint32_t us)
+{
+    uint32_t start = SysTick->VAL;
+    uint32_t ticks = us * (SystemCoreClock / 1000000UL);
+    while (DHT11_Elapsed(start) < ticks)
     {
     }
-    SysTick->CTRL = 0UL;
 }
 
 static void DHT11_Mode_Out(void)
@@ -202,15 +226,30 @@ static uint8_t DHT11_ReadFrame(uint8_t *temp, uint8_t *humi)
     return 0;
 }
 
-static uint8_t DHT11_Try(GPIO_TypeDef *port, uint16_t pin,
-                         uint8_t *temp, uint8_t *humi)
+static uint8_t DHT11_Try(uint8_t idx, uint8_t *temp, uint8_t *humi)
 {
     uint8_t ret;
-    s_dht_port = port;
-    s_dht_pin  = pin;
+    s_dht_port = s_dht_pins[idx].port;
+    s_dht_pin  = s_dht_pins[idx].pin;
+    s_dht_name = s_dht_pins[idx].name;
     ret = DHT11_ReadFrame(temp, humi);
     DHT11_Mode_In();
     return ret;
+}
+
+/* 扫描全部候选引脚，成功则锁定索引 */
+static uint8_t DHT11_ProbeAll(uint8_t *temp, uint8_t *humi)
+{
+    uint8_t k;
+    for (k = 0; k < DHT11_PIN_CNT; k++)
+    {
+        if (DHT11_Try(k, temp, humi) == 0)
+        {
+            s_dht_idx = k;
+            return 0;   /* 成功 */
+        }
+    }
+    return 1;           /* 全部失败 */
 }
 
 /*=============================================================================
@@ -332,8 +371,9 @@ void Homework7_Run(void)
     DBG_SendStr("LCD ID:");
     DBG_SendHex16(LCD_ReadID());
 
-    /* DHT11 时钟 */
-    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOB | RCC_APB2Periph_GPIOE, ENABLE);
+    /* DHT11 时钟：PB6/PB9=GPIOB，PC4/PC13=GPIOC，PE6=GPIOE */
+    RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOB | RCC_APB2Periph_GPIOC |
+                           RCC_APB2Periph_GPIOE, ENABLE);
 
     /* 工作时长时基 */
     WorkTime_TIM2_Init();
@@ -342,26 +382,21 @@ void Homework7_Run(void)
     UI_DrawStatic();
     UI_UpdateValues(0, 0, 0);        /* 先显示 "--" */
 
-    /* DHT11 上电稳定并自动探测 */
+    /* DHT11 精确微秒延时基准（24 位自由运行 SysTick） */
+    DHT11_Timebase_Init();
+
+    /* DHT11 上电稳定并扫描全部候选引脚 */
     Delay_ms(1000);
-    if (DHT11_Try(DHT11_PORT_B, DHT11_PIN_B, &temp, &humi) == 0)
+    found = (DHT11_ProbeAll(&temp, &humi) == 0) ? 1U : 0U;
+    DBG_SendStr("DHT11:");
+    if (found)
     {
-        found = 1;
-        s_dht_port = DHT11_PORT_B;
-        s_dht_pin  = DHT11_PIN_B;
-    }
-    else if (DHT11_Try(DHT11_PORT_E, DHT11_PIN_E, &temp, &humi) == 0)
-    {
-        found = 1;
-        s_dht_port = DHT11_PORT_E;
-        s_dht_pin  = DHT11_PIN_E;
+        DBG_SendStr(s_dht_name);     /* 打印探测到的引脚，便于核对接线 */
     }
     else
     {
-        s_dht_port = DHT11_PORT_B;
-        s_dht_pin  = DHT11_PIN_B;
+        DBG_SendStr("not found");
         DHT11_Mode_In();
-        found = 0;
     }
     last_read_tick = s_ticks_0_1ms;
 
@@ -369,30 +404,25 @@ void Homework7_Run(void)
     {
         WorkTime_Update();
 
-        /* 每 2 秒读一次 DHT11（传感器最小采样间隔），失败后下轮继续重试 */
+        /* 每 2 秒读一次 DHT11（传感器最小采样间隔） */
         if ((uint32_t)(s_ticks_0_1ms - last_read_tick) >= 20000UL)
         {
             last_read_tick = s_ticks_0_1ms;
-            ret = DHT11_ReadFrame(&temp, &humi);
-            if (ret == 0)
+            if (found)
             {
-                found = 1;
+                /* 已锁定引脚：直接用锁定引脚读 */
+                s_dht_port = s_dht_pins[s_dht_idx].port;
+                s_dht_pin  = s_dht_pins[s_dht_idx].pin;
+                ret = DHT11_ReadFrame(&temp, &humi);
+                if (ret != 0)
+                {
+                    found = 0;
+                }
             }
             else
             {
-                /* 未锁定传感器时，两口轮流试，避免插在 PE6 却一直等 PB9 */
-                found = 0;
-                if (s_dht_port == DHT11_PORT_B)
-                {
-                    s_dht_port = DHT11_PORT_E;
-                    s_dht_pin  = DHT11_PIN_E;
-                }
-                else
-                {
-                    s_dht_port = DHT11_PORT_B;
-                    s_dht_pin  = DHT11_PIN_B;
-                }
-                DHT11_Mode_In();
+                /* 未锁定：扫描全部候选引脚，找到就锁定 */
+                found = (DHT11_ProbeAll(&temp, &humi) == 0) ? 1U : 0U;
             }
             UI_UpdateValues(temp, humi, found);
         }
