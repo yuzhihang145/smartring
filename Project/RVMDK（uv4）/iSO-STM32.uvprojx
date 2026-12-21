@@ -482,6 +482,11 @@
               <FileType>1</FileType>
               <FilePath>..\..\libraries\FWlib\src\stm32f10x_usart.c</FilePath>
             </File>
+            <File>
+              <FileName>stm32f10x_fsmc.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\libraries\FWlib\src\stm32f10x_fsmc.c</FilePath>
+            </File>
           </Files>
         </Group>
         <Group>
@@ -531,6 +536,26 @@
               <FileName>homework6_dht11_uart.c</FileName>
               <FileType>1</FileType>
               <FilePath>..\..\user\homework6_dht11_uart.c</FilePath>
+            </File>
+            <File>
+              <FileName>homework7_lcd_dht11.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\user\homework7_lcd_dht11.c</FilePath>
+            </File>
+            <File>
+              <FileName>lcd.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\user\lcd.c</FilePath>
+            </File>
+            <File>
+              <FileName>lcd.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\user\lcd.h</FilePath>
+            </File>
+            <File>
+              <FileName>font.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\user\font.h</FilePath>
             </File>
             <File>
               <FileName>stm32f10x_it.c</FileName>
