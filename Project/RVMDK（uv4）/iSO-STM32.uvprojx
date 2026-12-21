@@ -553,6 +553,16 @@
               <FilePath>..\..\user\lcd.h</FilePath>
             </File>
             <File>
+              <FileName>mpu6050.c</FileName>
+              <FileType>1</FileType>
+              <FilePath>..\..\user\mpu6050.c</FilePath>
+            </File>
+            <File>
+              <FileName>mpu6050.h</FileName>
+              <FileType>5</FileType>
+              <FilePath>..\..\user\mpu6050.h</FilePath>
+            </File>
+            <File>
               <FileName>font.h</FileName>
               <FileType>5</FileType>
               <FilePath>..\..\user\font.h</FilePath>

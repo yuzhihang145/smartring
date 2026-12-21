@@ -353,7 +353,7 @@ void LCD_PutHZScale(uint16_t x, uint16_t y, uint8_t hi, uint8_t lo,
                     uint16_t fg, uint16_t bg, uint8_t scale)
 {
     /* font order: 温 湿 度 工 作 时 长 学 号 于 志 航 (GBK codes) */
-    static const uint16_t code_tbl[12] = {
+    static const uint16_t code_tbl[16] = {
         0xCEC2, /* 温 */
         0xCAAA, /* 湿 */
         0xB6C8, /* 度 */
@@ -365,13 +365,17 @@ void LCD_PutHZScale(uint16_t x, uint16_t y, uint8_t hi, uint8_t lo,
         0xBAC5, /* 号 */
         0xD3DA, /* 于 */
         0xD6BE, /* 志 */
-        0xBABD  /* 航 */
+        0xBABD, /* 航 */
+        0xB2BD, /* 步 */
+        0xCAFD, /* 数 */
+        0xCDB3, /* 统 */
+        0xBCC6  /* 计 */
     };
     uint16_t code = (uint16_t)(((uint16_t)hi << 8) | lo);
     uint8_t i;
 
     if (scale == 0) scale = 1;
-    for (i = 0; i < 12; i++)
+    for (i = 0; i < 16; i++)
     {
         if (code_tbl[i] == code)
         {

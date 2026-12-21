@@ -1,23 +1,26 @@
 /**
- * 作业7：FSMC TFT LCD 分屏显示 姓名 / 温湿度 / 工作时长 / 学号
+ * 作业7：FSMC TFT LCD 分屏显示 姓名 / 温湿度 / 工作时长 / 学号 / 步数
  *
  * 现象：
- *   - 上电后 LCD 背光点亮（PD12 低电平点亮），屏幕分左右两屏
- *     顶栏：姓名 于志航
- *     左屏：温度、湿度、工作时长（时分秒）
- *     右屏：学号 249051191079
+ *   - 上电后 LCD 背光点亮（PD12 低电平点亮），按 KEY1(PA0) 切换两个界面：
+ *     界面1（信息屏）：顶栏姓名 于志航；左屏温度/湿度/工作时长；右屏学号 249051191079
+ *     界面2（计步屏）：大字显示 MPU6050 检测到的步数
  *   - DHT11 每 2 秒采集一次；读数失败时显示 "--"
-  *
-  * 硬件（野火 F103VET6 指南者，见原理图确认）：
-  *   LCD  : FSMC NE1/A16 + PD/PE 数据线，RST=PE1，BL=PD12
-  *   DHT11: 自动探测 PB9 与 PE6（野火板载温湿度座为 PE6）
-  *
-  * 工作时长：TIM2 自由运行计数器（0.1ms/tick），轮询累计，
-  *           不占用中断，不与 SysTick(DHT11 延时) 冲突。
+ *   - MPU6050 每 20ms 读一次加速度，峰值检测计步
+ *
+ * 硬件（野火 F103VET6 指南者，见原理图确认）：
+ *   LCD    : FSMC NE1/A16 + PD/PE 数据线，RST=PE1，BL=PD12
+ *   DHT11  : 自动探测 PE6 / PC4 / PC13 / PB9（PB6 让给 I2C）
+ *   MPU6050: 软件 I2C，SCL=PB6，SDA=PB7
+ *   KEY1   : PA0，按下切换界面
+ *
+ * 工作时长：TIM2 自由运行计数器（0.1ms/tick），轮询累计，
+ *           不占用中断，不与 SysTick(DHT11 延时) 冲突。
   */
 #include "bsp.h"
 #include "stm32f10x.h"
 #include "lcd.h"
+#include "mpu6050.h"
 
 #if (HOMEWORK_SEL == 7)
 
@@ -101,10 +104,10 @@ typedef struct
 
 static const DHT11_PinTypeDef s_dht_pins[] = {
     { GPIOE, GPIO_Pin_6,  "PE6" },   /* 野火板载温湿度座（模块自带 4.7k 上拉） */
-    { GPIOB, GPIO_Pin_6,  "PB6" },   /* 排针 J11 */
     { GPIOC, GPIO_Pin_4,  "PC4" },   /* 排针 J11 */
     { GPIOC, GPIO_Pin_13, "PC13" },  /* 排针 J11 */
     { GPIOB, GPIO_Pin_9,  "PB9" }    /* 杜邦线常见接法 */
+    /* 注意：PB6 已让给 MPU6050 的 I2C1_SCL，不再作为 DHT11 候选 */
 };
 #define DHT11_PIN_CNT  (sizeof(s_dht_pins) / sizeof(s_dht_pins[0]))
 
@@ -291,6 +294,8 @@ static const uint8_t s_hz_shidu[] = {0xCA, 0xAA, 0xB6, 0xC8};                 /*
 static const uint8_t s_hz_gzsc[]  = {0xB9, 0xA4, 0xD7, 0xF7, 0xCA, 0xB1, 0xB3, 0xB4}; /* 工作时长 */
 static const uint8_t s_hz_xuehao[]= {0xD1, 0xA7, 0xBA, 0xC5};                 /* 学号 */
 static const uint8_t s_hz_name[]  = {0xD3, 0xDA, 0xD6, 0xBE, 0xBA, 0xBD};     /* 于志航 */
+static const uint8_t s_hz_bushu[] = {0xB2, 0xBD, 0xCA, 0xFD};                 /* 步数 */
+static const uint8_t s_hz_tongji[]= {0xCD, 0xB3, 0xBC, 0xC6};                 /* 统计 */
 
 static void UI_DrawStatic(void)
 {
@@ -356,6 +361,60 @@ static void UI_UpdateValues(uint8_t temp, uint8_t humi, uint8_t valid)
 }
 
 /*=============================================================================
+ * 计步界面（独立分屏，按 KEY1 切换）
+ *=============================================================================*/
+#define SCREEN_INFO   0
+#define SCREEN_STEP   1
+static uint8_t s_screen = SCREEN_INFO;
+
+/* 画步数界面静态部分 */
+static void UI_DrawStepStatic(void)
+{
+    LCD_Clear(LCD_BLACK);
+
+    /* 标题栏 */
+    LCD_Fill(0, 0, LCD_WIDTH - 1, 39, LCD_BLUE);
+    LCD_PutHZStrScale(8, 4, s_hz_name, 3, LCD_WHITE, LCD_BLUE, 2);       /* 于志航 */
+    LCD_PutHZStrScale(200, 8, s_hz_bushu, 2, LCD_YELLOW, LCD_BLUE, 1);   /* 步数 */
+
+    /* 中部标签 */
+    LCD_PutHZStrScale(60, 56, s_hz_tongji, 2, LCD_CYAN, LCD_BLACK, 2);   /* 统计 */
+
+    /* 分隔线 */
+    LCD_DrawLineH(120, 24, 296, LCD_GRAY);
+    LCD_DrawLineH(196, 24, 296, LCD_GRAY);
+
+    /* 底部提示 */
+    LCD_PutStrScale(56, 208, "KEY1:Switch", LCD_GRAY, LCD_BLACK, 1);
+}
+
+/* 刷新步数数值（最多 6 位，居中放大显示） */
+static void UI_UpdateStep(uint32_t steps)
+{
+    char buf[8];
+    uint8_t len = 0, i;
+    uint32_t v = steps;
+    uint16_t x;
+
+    if (v == 0) { buf[len++] = '0'; }
+    else
+    {
+        char tmp[8];
+        uint8_t n = 0;
+        while (v > 0 && n < 8) { tmp[n++] = (char)('0' + v % 10UL); v /= 10UL; }
+        while (n > 0) { buf[len++] = tmp[--n]; }
+    }
+    buf[len] = '\0';
+
+    /* 每个字符 scale=4 宽 32px，居中 */
+    x = (uint16_t)((LCD_WIDTH - (uint16_t)len * 32U) / 2U);
+    for (i = 0; i < len; i++)
+    {
+        LCD_PutCharScale((uint16_t)(x + i * 32U), 136, buf[i], LCD_GREEN, LCD_BLACK, 4);
+    }
+}
+
+/*=============================================================================
  * 作业7 入口
  *=============================================================================*/
 void Homework7_Run(void)
@@ -378,7 +437,22 @@ void Homework7_Run(void)
     /* 工作时长时基 */
     WorkTime_TIM2_Init();
 
-    /* 静态界面 */
+    /* KEY1(PA0) 初始化：按下接 3V3，内部下拉 */
+    {
+        GPIO_InitTypeDef g;
+        RCC_APB2PeriphClockCmd(RCC_APB2Periph_GPIOA, ENABLE);
+        g.GPIO_Pin  = GPIO_Pin_0;
+        g.GPIO_Mode = GPIO_Mode_IPD;
+        GPIO_Init(GPIOA, &g);
+    }
+
+    /* MPU6050 六轴：软件 I2C(PB6/PB7)，初始化并检测 */
+    MPU6050_Init();
+    DBG_SendStr("MPU6050:");
+    DBG_SendStr(MPU6050_Probe() ? "OK" : "NO");
+    Step_Init();
+
+    /* 静态界面（先显示信息屏） */
     UI_DrawStatic();
     UI_UpdateValues(0, 0, 0);        /* 先显示 "--" */
 
@@ -404,6 +478,34 @@ void Homework7_Run(void)
     {
         WorkTime_Update();
 
+        /* 每 20ms 读一次加速度并计步 */
+        Step_Update();
+
+        /* KEY1 切屏（带简单消抖：连续两次读到按下才切换） */
+        {
+            static uint8_t key_last = 0;
+            uint8_t key_now = KEY1_IsPressed();
+            if (key_now && !key_last)
+            {
+                Delay_ms(20);                       /* 消抖 */
+                if (KEY1_IsPressed())
+                {
+                    s_screen = (s_screen == SCREEN_INFO) ? SCREEN_STEP : SCREEN_INFO;
+                    if (s_screen == SCREEN_STEP)
+                    {
+                        UI_DrawStepStatic();
+                        UI_UpdateStep(Step_GetCount());
+                    }
+                    else
+                    {
+                        UI_DrawStatic();
+                        UI_UpdateValues(temp, humi, found);
+                    }
+                }
+            }
+            key_last = key_now;
+        }
+
         /* 每 2 秒读一次 DHT11（传感器最小采样间隔） */
         if ((uint32_t)(s_ticks_0_1ms - last_read_tick) >= 20000UL)
         {
@@ -424,17 +526,28 @@ void Homework7_Run(void)
                 /* 未锁定：扫描全部候选引脚，找到就锁定 */
                 found = (DHT11_ProbeAll(&temp, &humi) == 0) ? 1U : 0U;
             }
-            UI_UpdateValues(temp, humi, found);
+            /* 仅在信息屏刷新温湿度 */
+            if (s_screen == SCREEN_INFO)
+            {
+                UI_UpdateValues(temp, humi, found);
+            }
         }
         else
         {
-            /* 工作时长每秒刷新 */
+            /* 每秒刷新：信息屏刷工作时长，计步屏刷步数 */
             static uint32_t s_last_show_sec = 0xFFFFFFFFUL;
             uint32_t sec = s_ticks_0_1ms / 10UL;
             if (sec != s_last_show_sec)
             {
                 s_last_show_sec = sec;
-                UI_UpdateValues(temp, humi, found);
+                if (s_screen == SCREEN_INFO)
+                {
+                    UI_UpdateValues(temp, humi, found);
+                }
+                else
+                {
+                    UI_UpdateStep(Step_GetCount());
+                }
             }
         }
 

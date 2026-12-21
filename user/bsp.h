@@ -8,7 +8,7 @@
  *   4=按键控LED+蜂鸣器(外部中断+定时器)
  *   5=SysTick精准控制红绿蓝三色循环(500ms)+串口1/2/3/4控制
  *   6=DHT11温湿度检测(PB9)+串口发1返回温湿度
- *   7=FSMC LCD分屏显示温湿度+工作时长+学号249051191079(默认) */
+ *   7=FSMC LCD分屏显示温湿度+工作时长+学号+MPU6050计步(KEY1切屏,默认) */
 #ifndef HOMEWORK_SEL
 #define HOMEWORK_SEL  7
 #endif
@@ -66,7 +66,7 @@ void Homework3_Run(void);   /* 作业3：按键控 LED + 蜂鸣器响/停（轮�
 void Homework4_Run(void);   /* 作业4：按键控 LED + 蜂鸣器响/停（外部中断+定时器） */
 void Homework5_Run(void);   /* 作业5：SysTick红绿蓝500ms循环 + 串口1/2/3/4控制 */
 void Homework6_Run(void);   /* 作业6：DHT11温湿度(PB9) + 串口发1返回温湿度 */
-void Homework7_Run(void);   /* 作业7：FSMC LCD分屏 温湿度/工作时长/学号 */
+void Homework7_Run(void);   /* 作业7：FSMC LCD分屏 温湿度/工作时长/学号/MPU6050计步 */
 
 /*=============================================================================
  * 作业4 中断相关（在 stm32f10x_it.c 的中断服务函数里使用）
