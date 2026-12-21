@@ -5,7 +5,7 @@
   *   FSMC Bank1 NORSRAM1, 16-bit bus, RS = FSMC_A16
   *   D0..D15 : PD14 PD15 PD0 PD1 PE7..PE15 PD8 PD9 PD10
   *   NE1(CS) : PD7      NOE(RD) : PD4      NWE(WR) : PD5
-  *   A16(RS) : PD11     LCD_RST : PE1      LCD_BL  : PD12 (active high)
+  *   A16(RS) : PD11     LCD_RST : PE1      LCD_BL  : PD12 (active LOW)
   *
   * Address map (A16 -> HADDR[17] on a 16-bit bus):
   *   command : 0x60000000
@@ -28,8 +28,9 @@
 
 #define LCD_RST_LOW()  GPIO_ResetBits(LCD_RST_PORT, LCD_RST_PIN)
 #define LCD_RST_HIGH() GPIO_SetBits(LCD_RST_PORT, LCD_RST_PIN)
-#define LCD_BL_ON()    GPIO_SetBits(LCD_BL_PORT, LCD_BL_PIN)
-#define LCD_BL_OFF()   GPIO_ResetBits(LCD_BL_PORT, LCD_BL_PIN)
+/* 野火指南者 3.2 寸屏：LCD_BK 低电平点亮，高电平熄灭 */
+#define LCD_BL_ON()    GPIO_ResetBits(LCD_BL_PORT, LCD_BL_PIN)
+#define LCD_BL_OFF()   GPIO_SetBits(LCD_BL_PORT, LCD_BL_PIN)
 
 /*---------------- low level ----------------*/
 static void LCD_WR_REG(uint16_t reg)
@@ -75,41 +76,53 @@ static void LCD_GPIO_Init(void)
     /* PE1 = LCD_RST, PD12 = LCD_BL : ordinary push-pull outputs */
     g.GPIO_Mode  = GPIO_Mode_Out_PP;
     g.GPIO_Speed = GPIO_Speed_50MHz;
-    g.GPIO_Pin   = LCD_RST_PIN;
-    GPIO_Init(LCD_RST_PORT, &g);
     g.GPIO_Pin   = LCD_BL_PIN;
     GPIO_Init(LCD_BL_PORT, &g);
+    LCD_BL_OFF();               /* 拉高熄灭，避免初始化期间花屏 */
 
-    LCD_BL_OFF();
+    g.GPIO_Pin   = LCD_RST_PIN;
+    GPIO_Init(LCD_RST_PORT, &g);
 }
 
 static void LCD_FSMC_Init(void)
 {
     FSMC_NORSRAMInitTypeDef  fsmc;
-    FSMC_NORSRAMTimingInitTypeDef t;
+    FSMC_NORSRAMTimingInitTypeDef readTiming;
+    FSMC_NORSRAMTimingInitTypeDef writeTiming;
 
-    t.FSMC_AddressSetupTime      = 0x0F;
-    t.FSMC_AddressHoldTime       = 0x0F;
-    t.FSMC_DataSetupTime         = 0x25;
-    t.FSMC_BusTurnAroundDuration = 0x00;
-    t.FSMC_CLKDivision           = 0x00;
-    t.FSMC_DataLatency           = 0x00;
-    t.FSMC_AccessMode            = FSMC_AccessMode_A;
+    /* 读时序（放宽，保证稳定）——来自已验证参考代码 */
+    readTiming.FSMC_AddressSetupTime      = 0x0F;
+    readTiming.FSMC_AddressHoldTime       = 0x00;
+    readTiming.FSMC_DataSetupTime         = 0x3F;
+    readTiming.FSMC_BusTurnAroundDuration = 0x00;
+    readTiming.FSMC_CLKDivision           = 0x00;
+    readTiming.FSMC_DataLatency           = 0x00;
+    readTiming.FSMC_AccessMode            = FSMC_AccessMode_A;
+
+    /* 写时序（较快） */
+    writeTiming.FSMC_AddressSetupTime      = 0x09;
+    writeTiming.FSMC_AddressHoldTime       = 0x00;
+    writeTiming.FSMC_DataSetupTime         = 0x08;
+    writeTiming.FSMC_BusTurnAroundDuration = 0x00;
+    writeTiming.FSMC_CLKDivision           = 0x00;
+    writeTiming.FSMC_DataLatency           = 0x00;
+    writeTiming.FSMC_AccessMode            = FSMC_AccessMode_A;
 
     fsmc.FSMC_Bank                  = FSMC_Bank1_NORSRAM1;
     fsmc.FSMC_DataAddressMux        = FSMC_DataAddressMux_Disable;
-    fsmc.FSMC_MemoryType            = FSMC_MemoryType_NOR;
+    fsmc.FSMC_MemoryType            = FSMC_MemoryType_SRAM;
     fsmc.FSMC_MemoryDataWidth       = FSMC_MemoryDataWidth_16b;
     fsmc.FSMC_BurstAccessMode       = FSMC_BurstAccessMode_Disable;
+    fsmc.FSMC_AsynchronousWait      = FSMC_AsynchronousWait_Disable;
     fsmc.FSMC_WaitSignalPolarity    = FSMC_WaitSignalPolarity_Low;
     fsmc.FSMC_WrapMode              = FSMC_WrapMode_Disable;
     fsmc.FSMC_WaitSignalActive      = FSMC_WaitSignalActive_BeforeWaitState;
     fsmc.FSMC_WriteOperation        = FSMC_WriteOperation_Enable;
     fsmc.FSMC_WaitSignal            = FSMC_WaitSignal_Disable;
-    fsmc.FSMC_ExtendedMode          = FSMC_ExtendedMode_Disable;
+    fsmc.FSMC_ExtendedMode          = FSMC_ExtendedMode_Enable;
     fsmc.FSMC_WriteBurst            = FSMC_WriteBurst_Disable;
-    fsmc.FSMC_ReadWriteTimingStruct = &t;
-    fsmc.FSMC_WriteTimingStruct     = &t;
+    fsmc.FSMC_ReadWriteTimingStruct = &readTiming;
+    fsmc.FSMC_WriteTimingStruct     = &writeTiming;
 
     FSMC_NORSRAMInit(&fsmc);
     FSMC_NORSRAMCmd(FSMC_Bank1_NORSRAM1, ENABLE);
@@ -118,16 +131,15 @@ static void LCD_FSMC_Init(void)
 /*---------------- ILI9341 init ----------------*/
 static void LCD_Reset(void)
 {
-    LCD_RST_HIGH();
-    Delay_ms(20);
     LCD_RST_LOW();
-    Delay_ms(50);
+    Delay_ms(20);
     LCD_RST_HIGH();
     Delay_ms(120);
 }
 
 static void LCD_ILI9341_Init(void)
 {
+    /* 初始化序列来自已验证的参考代码 bsp_ili9341.c */
     LCD_WR_REG(0xCF);
     LCD_WR_DATA(0x00); LCD_WR_DATA(0xC1); LCD_WR_DATA(0x30);
 
@@ -135,7 +147,7 @@ static void LCD_ILI9341_Init(void)
     LCD_WR_DATA(0x64); LCD_WR_DATA(0x03); LCD_WR_DATA(0x12); LCD_WR_DATA(0x81);
 
     LCD_WR_REG(0xE8);
-    LCD_WR_DATA(0x85); LCD_WR_DATA(0x00); LCD_WR_DATA(0x79);
+    LCD_WR_DATA(0x85); LCD_WR_DATA(0x10); LCD_WR_DATA(0x7A);
 
     LCD_WR_REG(0xCB);
     LCD_WR_DATA(0x39); LCD_WR_DATA(0x2C); LCD_WR_DATA(0x00);
@@ -148,25 +160,29 @@ static void LCD_ILI9341_Init(void)
     LCD_WR_DATA(0x00); LCD_WR_DATA(0x00);
 
     LCD_WR_REG(0xC0);              /* Power control 1 */
-    LCD_WR_DATA(0x1D);
+    LCD_WR_DATA(0x23);
     LCD_WR_REG(0xC1);              /* Power control 2 */
-    LCD_WR_DATA(0x12);
-    LCD_WR_REG(0xC5);              /* VCM control */
-    LCD_WR_DATA(0x33); LCD_WR_DATA(0x3F);
+    LCD_WR_DATA(0x10);
+    LCD_WR_REG(0xC5);              /* VCM control 1 */
+    LCD_WR_DATA(0x3E); LCD_WR_DATA(0x28);
     LCD_WR_REG(0xC7);              /* VCM control 2 */
-    LCD_WR_DATA(0x92);
+    LCD_WR_DATA(0x86);
 
-    LCD_WR_REG(0x3A);              /* Pixel format: 16-bit */
+    /* MADCTL: 320x240 横屏, RGB 顺序（参考代码实测值 0x40） */
+    LCD_WR_REG(0x36);
+    LCD_WR_DATA(0x40);
+
+    LCD_WR_REG(0x37);              /* Vertical scroll start */
+    LCD_WR_DATA(0x00);
+
+    LCD_WR_REG(0x3A);              /* Pixel format: 16-bit RGB565 */
     LCD_WR_DATA(0x55);
 
-    /* MADCTL: landscape 320x240, BGR order, top-left origin */
-    LCD_WR_REG(0x36);
-    LCD_WR_DATA(0x28);
+    LCD_WR_REG(0xB1);              /* Frame rate control */
+    LCD_WR_DATA(0x00); LCD_WR_DATA(0x18);
 
-    LCD_WR_REG(0xB1);
-    LCD_WR_DATA(0x00); LCD_WR_DATA(0x12);
     LCD_WR_REG(0xB6);              /* Display function control */
-    LCD_WR_DATA(0x0A); LCD_WR_DATA(0xA2);
+    LCD_WR_DATA(0x08); LCD_WR_DATA(0x82); LCD_WR_DATA(0x27);
 
     LCD_WR_REG(0xF2);              /* 3Gamma function disable */
     LCD_WR_DATA(0x00);
@@ -174,21 +190,21 @@ static void LCD_ILI9341_Init(void)
     LCD_WR_DATA(0x01);
 
     LCD_WR_REG(0xE0);              /* Positive gamma */
-    LCD_WR_DATA(0x1F); LCD_WR_DATA(0x1A); LCD_WR_DATA(0x18); LCD_WR_DATA(0x0A);
-    LCD_WR_DATA(0x0F); LCD_WR_DATA(0x06); LCD_WR_DATA(0x45); LCD_WR_DATA(0x87);
-    LCD_WR_DATA(0x32); LCD_WR_DATA(0x0A); LCD_WR_DATA(0x07); LCD_WR_DATA(0x02);
-    LCD_WR_DATA(0x07); LCD_WR_DATA(0x05); LCD_WR_DATA(0x00);
+    LCD_WR_DATA(0x0F); LCD_WR_DATA(0x31); LCD_WR_DATA(0x2B); LCD_WR_DATA(0x0C);
+    LCD_WR_DATA(0x0E); LCD_WR_DATA(0x08); LCD_WR_DATA(0x4E); LCD_WR_DATA(0xF1);
+    LCD_WR_DATA(0x37); LCD_WR_DATA(0x07); LCD_WR_DATA(0x10); LCD_WR_DATA(0x03);
+    LCD_WR_DATA(0x0E); LCD_WR_DATA(0x09); LCD_WR_DATA(0x00);
 
     LCD_WR_REG(0xE1);              /* Negative gamma */
-    LCD_WR_DATA(0x00); LCD_WR_DATA(0x25); LCD_WR_DATA(0x27); LCD_WR_DATA(0x05);
-    LCD_WR_DATA(0x09); LCD_WR_DATA(0x09); LCD_WR_DATA(0x31); LCD_WR_DATA(0x76);
-    LCD_WR_DATA(0x3C); LCD_WR_DATA(0x07); LCD_WR_DATA(0x0E); LCD_WR_DATA(0x0E);
-    LCD_WR_DATA(0x0A); LCD_WR_DATA(0x04); LCD_WR_DATA(0x1F);
+    LCD_WR_DATA(0x00); LCD_WR_DATA(0x0E); LCD_WR_DATA(0x14); LCD_WR_DATA(0x03);
+    LCD_WR_DATA(0x11); LCD_WR_DATA(0x07); LCD_WR_DATA(0x31); LCD_WR_DATA(0xC1);
+    LCD_WR_DATA(0x48); LCD_WR_DATA(0x08); LCD_WR_DATA(0x0F); LCD_WR_DATA(0x0C);
+    LCD_WR_DATA(0x31); LCD_WR_DATA(0x36); LCD_WR_DATA(0x0F);
 
     LCD_WR_REG(0x11);              /* Sleep out */
-    Delay_ms(150);
+    Delay_ms(120);
     LCD_WR_REG(0x29);              /* Display ON */
-    Delay_ms(50);
+    Delay_ms(20);
 }
 
 /* Read controller ID (for diagnostics). Returns e.g. 0x9341 for ILI9341. */
@@ -209,8 +225,14 @@ void LCD_Init(void)
     LCD_FSMC_Init();
     LCD_Reset();
     LCD_ILI9341_Init();
-    LCD_Clear(LCD_BLACK);
-    LCD_BL_ON();                   /* turn on backlight -> screen lights up */
+    LCD_Clear(LCD_BLACK);          /* 先铺好黑底，再点亮背光，避免花屏 */
+    LCD_BL_ON();                   /* PD12 拉低 -> 背光点亮 */
+}
+
+void LCD_BackLight(uint8_t on)
+{
+    if (on) LCD_BL_ON();
+    else    LCD_BL_OFF();
 }
 
 /*---------------- drawing primitives ----------------*/
@@ -330,8 +352,8 @@ void LCD_PutHZ(uint16_t x, uint16_t y, uint8_t hi, uint8_t lo,
 void LCD_PutHZScale(uint16_t x, uint16_t y, uint8_t hi, uint8_t lo,
                     uint16_t fg, uint16_t bg, uint8_t scale)
 {
-    /* font order: 温 湿 度 工 作 时 长 学 号 (GBK codes) */
-    static const uint16_t code_tbl[9] = {
+    /* font order: 温 湿 度 工 作 时 长 学 号 于 志 航 (GBK codes) */
+    static const uint16_t code_tbl[12] = {
         0xCEC2, /* 温 */
         0xCAAA, /* 湿 */
         0xB6C8, /* 度 */
@@ -340,13 +362,16 @@ void LCD_PutHZScale(uint16_t x, uint16_t y, uint8_t hi, uint8_t lo,
         0xCAB1, /* 时 */
         0xB3A4, /* 长 */
         0xD1A7, /* 学 */
-        0xBAC5  /* 号 */
+        0xBAC5, /* 号 */
+        0xD3DA, /* 于 */
+        0xD6BE, /* 志 */
+        0xBABD  /* 航 */
     };
     uint16_t code = (uint16_t)(((uint16_t)hi << 8) | lo);
     uint8_t i;
 
     if (scale == 0) scale = 1;
-    for (i = 0; i < 9; i++)
+    for (i = 0; i < 12; i++)
     {
         if (code_tbl[i] == code)
         {

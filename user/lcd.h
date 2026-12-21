@@ -20,6 +20,7 @@
 #define LCD_GRAY    0x8410
 
 void LCD_Init(void);
+void LCD_BackLight(uint8_t on);   /* 1=点亮(低电平), 0=熄灭 */
 uint16_t LCD_ReadID(void);
 void LCD_Clear(uint16_t color);
 void LCD_Fill(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, uint16_t color);

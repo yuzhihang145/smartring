@@ -1,11 +1,12 @@
 /**
-  * 作业7：FSMC TFT LCD 分屏显示 温湿度 / 工作时长 / 学号
-  *
-  * 现象：
-  *   - 上电后 LCD 背光点亮，屏幕分左右两屏
-  *     左屏：温度、湿度、工作时长（时分秒）
-  *     右屏：学号 249051191079
-  *   - DHT11 每 2 秒采集一次；读数失败时显示 "--"
+ * 作业7：FSMC TFT LCD 分屏显示 姓名 / 温湿度 / 工作时长 / 学号
+ *
+ * 现象：
+ *   - 上电后 LCD 背光点亮（PD12 低电平点亮），屏幕分左右两屏
+ *     顶栏：姓名 于志航
+ *     左屏：温度、湿度、工作时长（时分秒）
+ *     右屏：学号 249051191079
+ *   - DHT11 每 2 秒采集一次；读数失败时显示 "--"
   *
   * 硬件（野火 F103VET6 指南者，见原理图确认）：
   *   LCD  : FSMC NE1/A16 + PD/PE 数据线，RST=PE1，BL=PD12
@@ -250,26 +251,27 @@ static const uint8_t s_hz_wendu[] = {0xCE, 0xC2, 0xB6, 0xC8};                 /*
 static const uint8_t s_hz_shidu[] = {0xCA, 0xAA, 0xB6, 0xC8};                 /* 湿度 */
 static const uint8_t s_hz_gzsc[]  = {0xB9, 0xA4, 0xD7, 0xF7, 0xCA, 0xB1, 0xB3, 0xB4}; /* 工作时长 */
 static const uint8_t s_hz_xuehao[]= {0xD1, 0xA7, 0xBA, 0xC5};                 /* 学号 */
+static const uint8_t s_hz_name[]  = {0xD3, 0xDA, 0xD6, 0xBE, 0xBA, 0xBD};     /* 于志航 */
 
 static void UI_DrawStatic(void)
 {
-    /* 顶部标题栏 */
-    LCD_Fill(0, 0, LCD_WIDTH - 1, 31, LCD_BLUE);
-    LCD_PutHZStrScale(8, 0, s_hz_wendu, 2, LCD_WHITE, LCD_BLUE, 2);      /* 温湿度 */
-    LCD_PutHZStrScale(208, 0, s_hz_xuehao, 2, LCD_WHITE, LCD_BLUE, 2);   /* 学号 */
+    /* 顶部标题栏：蓝底白字显示姓名 */
+    LCD_Fill(0, 0, LCD_WIDTH - 1, 39, LCD_BLUE);
+    LCD_PutHZStrScale(8, 4, s_hz_name, 3, LCD_WHITE, LCD_BLUE, 2);       /* 于志航 */
 
     /* 分屏分割线 */
-    LCD_DrawLineV(160, 32, LCD_HEIGHT - 1, LCD_CYAN);
+    LCD_DrawLineV(160, 40, LCD_HEIGHT - 1, LCD_CYAN);
 
     /* 左屏标签（放大值区域留空，由 UI_UpdateValues 填写） */
-    LCD_PutHZStrScale(8, 40, s_hz_wendu, 2, LCD_YELLOW, LCD_BLACK, 1);  /* 温度 */
-    LCD_PutHZStrScale(8, 96, s_hz_shidu, 2, LCD_YELLOW, LCD_BLACK, 1);  /* 湿度 */
+    LCD_PutHZStrScale(8, 48, s_hz_wendu, 2, LCD_YELLOW, LCD_BLACK, 1);  /* 温度 */
+    LCD_PutHZStrScale(8, 100, s_hz_shidu, 2, LCD_YELLOW, LCD_BLACK, 1);  /* 湿度 */
     LCD_PutHZStrScale(8, 152, s_hz_gzsc, 4, LCD_GREEN, LCD_BLACK, 1);   /* 工作时长 */
 
-    /* 右屏学号（12 位拆两行，放大显示） */
-    LCD_PutStrScale(192, 100, STUDENT_ID_PART1, LCD_WHITE, LCD_BLACK, 2);
-    LCD_PutStrScale(192, 145, STUDENT_ID_PART2, LCD_WHITE, LCD_BLACK, 2);
-    LCD_DrawLineH(196, 168, 312, LCD_GRAY);
+    /* 右屏：学号标签 + 12 位拆两行放大显示 */
+    LCD_PutHZStrScale(176, 52, s_hz_xuehao, 2, LCD_WHITE, LCD_BLACK, 1); /* 学号 */
+    LCD_PutStrScale(176, 78, STUDENT_ID_PART1, LCD_WHITE, LCD_BLACK, 2);
+    LCD_PutStrScale(176, 120, STUDENT_ID_PART2, LCD_WHITE, LCD_BLACK, 2);
+    LCD_DrawLineH(164, 172, 312, LCD_GRAY);
 }
 
 static void UI_ShowNumber2(uint16_t x, uint16_t y, uint8_t v, uint16_t fg,
@@ -286,15 +288,15 @@ static void UI_UpdateValues(uint8_t temp, uint8_t humi, uint8_t valid)
 {
     if (valid)
     {
-        UI_ShowNumber2(8, 56, temp, LCD_RED, 2);
-        LCD_PutCharScale(40, 56, 'C', LCD_RED, LCD_BLACK, 2);
-        UI_ShowNumber2(8, 112, humi, LCD_CYAN, 2);
-        LCD_PutCharScale(40, 112, '%', LCD_CYAN, LCD_BLACK, 2);
+        UI_ShowNumber2(8, 64, temp, LCD_RED, 2);
+        LCD_PutCharScale(40, 64, 'C', LCD_RED, LCD_BLACK, 2);
+        UI_ShowNumber2(8, 116, humi, LCD_CYAN, 2);
+        LCD_PutCharScale(40, 116, '%', LCD_CYAN, LCD_BLACK, 2);
     }
     else
     {
-        LCD_PutStrScale(8, 56, "--", LCD_RED, LCD_BLACK, 2);
-        LCD_PutStrScale(8, 112, "--", LCD_CYAN, LCD_BLACK, 2);
+        LCD_PutStrScale(8, 64, "--", LCD_RED, LCD_BLACK, 2);
+        LCD_PutStrScale(8, 116, "--", LCD_CYAN, LCD_BLACK, 2);
     }
 
     /* 工作时长 HH:MM:SS */
@@ -310,7 +312,7 @@ static void UI_UpdateValues(uint8_t temp, uint8_t humi, uint8_t valid)
         buf[6] = (char)('0' + (uint8_t)(sec / 10UL % 10UL));
         buf[7] = (char)('0' + (uint8_t)(sec % 10UL));
         buf[8] = '\0';
-        LCD_PutStrScale(8, 172, buf, LCD_GREEN, LCD_BLACK, 2);
+        LCD_PutStrScale(8, 174, buf, LCD_GREEN, LCD_BLACK, 2);
     }
 }
 
